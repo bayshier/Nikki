@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>洗猪模拟器</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                   "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      background: radial-gradient(120% 90% at 50% 42%, #c3cad2 0%, #b4bdc7 55%, #9aa5b0 100%);
+      overflow: hidden;
+      touch-action: none;
+    }
+    #cv { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+    .hud {
+      position: fixed; left: 0; right: 0; top: 0;
+      padding: calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 18px 0;
+      display: flex; flex-direction: column; align-items: center;
+      pointer-events: none; color: #fff; z-index: 2;
+    }
+    .title { font-size: 20px; font-weight: 700; letter-spacing: 2px;
+             text-shadow: 0 2px 6px rgba(30, 40, 50, 0.45); }
+    .bar { width: 62%; max-width: 260px; height: 12px; margin-top: 10px; border-radius: 6px;
+           background: rgba(255, 255, 255, 0.35); overflow: hidden;
+           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.15); }
+    .bar > i { display: block; width: 0%; height: 100%; border-radius: 6px;
+               background: linear-gradient(90deg, #ffd25a, #ff9f43);
+               transition: width 0.25s ease-out; }
+    .tip { margin-top: 8px; font-size: 12px; opacity: 0.9;
+           text-shadow: 0 1px 3px rgba(30, 40, 50, 0.5); }
+    /* 结算/提示层：JS 切换 .show */
+    .modal {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
+      padding: 0 22px calc(24px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+      display: flex; flex-direction: column; align-items: center;
+      opacity: 0; transform: translateY(24px); pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .modal.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .card {
+      width: 100%; max-width: 340px; background: rgba(255, 255, 255, 0.94);
+      border-radius: 20px; padding: 20px 20px 18px; text-align: center;
+      box-shadow: 0 12px 32px rgba(20, 30, 40, 0.28);
+    }
+    .card h2 { font-size: 22px; color: #2b3440; margin-bottom: 6px; }
+    .card p { font-size: 14px; color: #5b6673; line-height: 1.6; }
+    .btn {
+      display: block; width: 100%; margin-top: 14px; padding: 13px 0; border: 0; border-radius: 14px;
+      background: linear-gradient(180deg, #5fd068, #3aa746); color: #fff;
+      font-size: 17px; font-weight: 700; letter-spacing: 1px; cursor: pointer;
+      box-shadow: 0 6px 14px rgba(58, 167, 70, 0.35);
+    }
+    .btn:active { transform: translateY(1px); opacity: 0.9; }
+    .btn.ghost { background: #eef1f4; color: #4a5563; box-shadow: none; font-weight: 600; }
+    .fallback { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+                padding: 30px; text-align: center; color: #3c4653; font-size: 15px; line-height: 1.7; }
+    .fallback.show { display: flex; }
+  </style>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="title">洗猪模拟器</div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="tip" id="tip">按住屏幕喷水 · 拖动空白处转猪（横转/俯仰）</div>
+  </div>
+  <div class="modal" id="doneModal">
+    <div class="card">
+      <h2>洗得真干净！</h2>
+      <p id="doneText">这头小猪焕然一新。</p>
+      <button class="btn" id="btnNext" type="button">下一头</button>
+      <button class="btn ghost" id="btnShare" type="button">分享给朋友</button>
+      <button class="btn ghost" id="btnReward" type="button">请作者喝杯咖啡</button>
+    </div>
+  </div>
+  <div class="fallback" id="fallback">当前设备不支持 3D 渲染，<br />请换一台手机再试。</div>
+  <script src="./three.min.js"></script>
+  <script src="./GLTFLoader.js"></script>
+  <script src="./asset-pig.js"></script>
+  <script src="./asset-gun.js"></script>
+  <script src="./assets.js"></script>
+  <script src="./gl.js"></script>
+  <script src="./pig.js"></script>
+  <script src="./mud.js"></script>
+  <script src="./shaders.js"></script>
+  <script src="./platform.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

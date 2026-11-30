@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>黄油锅锅</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+                   "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      background: #dfd8ce;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #cv { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+    /* 顶部 HUD：计时 + 进度，仿原作极简黑字白底角标 */
+    .hud {
+      position: fixed; left: 0; right: 0; top: 0;
+      padding: calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 18px 0;
+      display: flex; flex-direction: column; align-items: center;
+      pointer-events: none; z-index: 2;
+    }
+    .timer { font-size: 40px; font-weight: 800; color: #17181a;
+             font-variant-numeric: tabular-nums; letter-spacing: 1px;
+             text-shadow: 0 1px 0 rgba(255,255,255,0.65); }
+    .lvl { margin-top: 2px; font-size: 14px; font-weight: 600; color: #565b60; }
+    /* 覆盖率进度条：贴 HUD 下方的细条，快满时变绿 */
+    .covbar { margin-top: 8px; width: 132px; height: 6px; border-radius: 999px;
+              background: rgba(23,24,26,0.14); overflow: hidden; }
+    .covbar .fill { height: 100%; width: 0%; border-radius: 999px;
+                    background: linear-gradient(90deg, #f2b418, #ffd75e);
+                    transition: width 0.18s ease; }
+    .covbar.full .fill { background: linear-gradient(90deg, #58c266, #8fe08a); }
+    .panname { position: fixed; right: 16px;
+               top: calc(52px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+               font-size: 12px; font-weight: 700; color: #6a6f74; z-index: 2;
+               background: rgba(255,255,255,0.72); border-radius: 999px; padding: 4px 12px;
+               pointer-events: none; }
+    /* 方向指示盘：左下角小圆盘，黄色点指向锅的低侧 */
+    .dirpad {
+      position: fixed; left: 14px;
+      bottom: calc(18px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+      width: 88px; height: 88px; z-index: 2; pointer-events: none;
+      opacity: 0; transition: opacity 0.25s ease;
+      background: rgba(255,255,255,0.55); border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(30,25,15,0.18);
+    }
+    .dirpad.show { opacity: 1; }
+    /* 标题卡 */
+    .card {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(84vw, 330px); background: rgba(255, 255, 255, 0.96);
+      border-radius: 22px; padding: 26px 22px 20px; text-align: center; z-index: 4;
+      box-shadow: 0 14px 40px rgba(30, 25, 15, 0.3);
+      opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+    }
+    .card.show { opacity: 1; pointer-events: auto; }
+    .card h1 { font-size: 26px; color: #23282e; letter-spacing: 2px; }
+    .card .sub { margin-top: 8px; font-size: 14px; color: #6a7076; line-height: 1.7; }
+    .card .hint { margin-top: 10px; font-size: 12.5px; color: #8a9096; line-height: 1.65; }
+    .btn {
+      display: block; width: 100%; margin-top: 16px; padding: 13px 0; border: 0; border-radius: 14px;
+      background: linear-gradient(180deg, #ffc94d, #f2a413); color: #4a3208;
+      font-size: 17px; font-weight: 800; letter-spacing: 2px; cursor: pointer;
+      box-shadow: 0 6px 14px rgba(242, 164, 19, 0.4);
+    }
+    .btn:active { transform: translateY(1px); opacity: 0.9; }
+    .btn.ghost { background: #eef1f4; color: #4a5563; box-shadow: none; font-weight: 600; }
+    .bestrow { margin-top: 12px; font-size: 13px; color: #7a8087; }
+    .bestrow b { color: #d99413; font-variant-numeric: tabular-nums; }
+    #bestTag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
+               background: #ffedbd; color: #b47708; font-size: 11px; font-weight: 800; }
+    .final { font-size: 44px; font-weight: 800; color: #1b1e22; margin-top: 4px;
+             font-variant-numeric: tabular-nums; }
+    .fallback { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+                padding: 30px; text-align: center; color: #3c4653; font-size: 15px; line-height: 1.7;
+                background: #dfd8ce; z-index: 9; }
+    .fallback.show { display: flex; }
+    /* 首局教学提示：底部气泡，5s 淡出 */
+    .orbit-tip {
+      position: fixed; left: 50%; bottom: calc(120px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+      transform: translateX(-50%) translateY(8px);
+      max-width: 78vw; padding: 10px 16px; border-radius: 14px;
+      background: rgba(23,24,26,0.82); color: #ffe9b0; font-size: 13px; line-height: 1.6;
+      text-align: center; z-index: 3; pointer-events: none;
+      opacity: 0; transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .orbit-tip.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .pantimes { margin-top: 6px; font-size: 12.5px; color: #8a9096;
+                font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="timer" id="timer">0.00</div>
+    <div class="lvl" id="levelTag">1/3</div>
+    <div class="covbar" id="covbar"><div class="fill" id="covFill"></div></div>
+  </div>
+  <div class="panname" id="panLabel">圆锅</div>
+  <!-- 方向指示盘：小黄油点滑向锅的低侧（左/右/上/下），拖动时才出现 -->
+  <div class="dirpad" id="dirpad">
+    <canvas id="dirpad-cv" width="88" height="88"></canvas>
+  </div>
+
+  <div class="card" id="titleCard">
+    <h1>黄油锅锅</h1>
+    <div class="sub">拖动屏幕倾斜平底锅，<br />让黄油滑来滑去涂满锅底。</div>
+    <div class="hint">圆锅 → 方锅 → 心形锅，三连涂。<br />越快涂完三口锅越厉害！</div>
+    <button class="btn" id="btnStart" type="button">开涂！</button>
+    <div class="bestrow" id="bestRow" style="display:none">我的最快：<b id="bestTimeTitle">--</b></div>
+  </div>
+
+  <div class="card" id="doneModal">
+    <h1>三锅涂满！</h1>
+    <div class="final" id="finalTime">0.00</div>
+    <div class="pantimes" id="panTimes"></div>
+    <div class="bestrow">最快纪录：<b id="bestTime">--</b><span id="bestTag">新纪录！</span></div>
+    <button class="btn" id="btnRetry" type="button">再来一次</button>
+    <button class="btn ghost" id="btnShare" type="button">分享给朋友</button>
+    <button class="btn ghost" id="btnReward" type="button">请作者吃块黄油</button>
+  </div>
+
+  <div class="orbit-tip" id="orbitTip">小技巧：画圈晃锅，<br />黄油会贴着锅沿转圈涂边！</div>
+
+  <div class="fallback" id="fallback">当前设备不支持 3D 渲染，<br />请换一台手机再试。</div>
+  <script src="./three.min.js"></script>
+  <script src="./gl.js"></script>
+  <script src="./platform.js"></script>
+  <script src="./shapes.js"></script>
+  <script src="./coat.js"></script>
+  <script src="./textures.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
