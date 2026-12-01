@@ -14,8 +14,9 @@
   var SPRAY_RADIUS = 0.26;
   var SPRAY_STRENGTH = 0.6;
   var DONE_THRESHOLD = 0.03;      // 泥量占比阈值
-  var WORST_MAX = 130;            // 最重残泥阈值（0-255）：明显深斑必须玩家自己洗掉；
+  var WORST_MAX = 130;            // 最重残泥阈值（0-255）：明显深斑尽量让玩家自己洗掉；
                                   // 认真扫洗的边缘残留实测 ~70-120，由结算 rinse 兜底冲净
+  var LOW_GRACE = 1.5;            // 泥量达标后深斑还在的宽限秒数：超过就照样判洗净（防"洗满了却不结算"）
   var LIGHT_DIR = new THREE.Vector3(0.45, 0.85, 0.55).normalize();
   var STREAM_SEG = 14;
   var SPARKS = 48;
@@ -786,9 +787,13 @@
   var lastCov = 1;
 
   // 进度条刷新 + 结算判定（帧循环与自动化测试共用）
-  // 结算双闸：泥量占比 < 3% 且最重残泥 < WORST_MAX（深色斑必须真洗掉）；
-  // 达标瞬间 rinse 冲掉可达薄膜，让画面与「洗得真干净」一致
+  // 结算双闸：泥量占比 < 3% 且最重残泥 < WORST_MAX（深色斑尽量让玩家自己洗掉）；
+  // 达标瞬间 rinse 冲掉可达薄膜，让画面与「洗得真干净」一致。
+  // 但深斑闸不能是死门槛：深斑常藏在肚皮 / 下巴底下，正面怎么冲都够不到，玩家"明明洗满了
+  // 却不结算"。所以泥量达标后再给 LOW_GRACE 秒宽限，深斑还在也照样判洗净（rinse 会把它一起冲掉）
+  var lowT = 0;                 // 泥量低于阈值后累计的秒数
   function updateProgressAndDone() {
+    if (state.done) return;    // 已结算:进度条停在 100%,别再被 rinse 后的 0 泥量刷成 99%
     var cov = mud.coverage();
     if (Math.abs(cov - lastCov) > 0.002) {
       lastCov = cov;
@@ -796,18 +801,22 @@
       var pct = Math.round((1 - cov) * 100);
       if (barFill) barFill.style.width = Math.min(99, pct) + '%';
     }
-    if (!state.done && cov < DONE_THRESHOLD && mud.worst() < WORST_MAX) {
-      mud.rinse();
-      mudTex.needsUpdate = true;
-      if (barFill) barFill.style.width = '100%';
-      onWashed();
-      return;
-    }
     // 卡关提示:泥量已经很少、但还有深斑没洗掉 —— 多半在肚子 / 下巴底下,正面怎么冲都够不到。
-    // 实测通关卡在这里最容易让人以为"坏了",所以覆盖率一低就提醒翻面
-    if (!state.done && !state.hinted && cov < 0.08 && mud.worst() >= WORST_MAX) {
+    // 实测通关卡在这里最容易让人以为"坏了",所以覆盖率一低就提醒翻面,给玩家机会自己冲掉
+    if (!state.hinted && cov < 0.08 && mud.worst() >= WORST_MAX) {
       state.hinted = true;
       setTip('还有一块深色泥斑！翻个面，把肚子和下巴底下也冲冲', true);
+    }
+    if (cov < DONE_THRESHOLD) {
+      lowT += lastDt;
+      if (mud.worst() < WORST_MAX || lowT > LOW_GRACE) {
+        mud.rinse();
+        mudTex.needsUpdate = true;
+        if (barFill) barFill.style.width = '100%';
+        onWashed();
+      }
+    } else {
+      lowT = 0;
     }
   }
 
@@ -874,6 +883,7 @@
     state.seed++;
     state.done = false;
     state.hinted = false;
+    lowT = 0;
     setTip(TIP_DEFAULT, false);
     state.hitLocal = null; state.hitWorld = null;
     mud.generate(state.seed);

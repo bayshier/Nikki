@@ -23,13 +23,17 @@
       }
     }
     // 贴边 1px 膨胀：多边形边缘外半像素的 texel 若不算 inside，油膜永远铺不到
-    // 锅壁根部，沿壁留一圈亮色细缝；膨胀让最外圈 texel 可涂（画到锅壁根）
+    // 锅壁根部，沿壁留一圈亮色细缝；膨胀让最外圈 texel 可涂（画到锅壁根）。
+    // 必须按"膨胀前的快照"判邻居:以前边扫边改同一个数组,刚加进来的像素立刻成了
+    // 后一个像素的邻居,膨胀沿每一行一路级联到画布边缘 —— 圆锅的四个方块角全被算成
+    // "锅内",多出 7000 多个永远涂不到的像素,覆盖率上限 85%,永远过不了 90% 的判定线
+    var base = this.inside.slice();
     for (j = 0; j < RES; j++) {
       for (i = 0; i < RES; i++) {
         var idx = j * RES + i;
-        if (this.inside[idx]) continue;
-        var near = (i > 0 && this.inside[idx - 1]) || (i < RES - 1 && this.inside[idx + 1]) ||
-                   (j > 0 && this.inside[idx - RES]) || (j < RES - 1 && this.inside[idx + RES]);
+        if (base[idx]) continue;
+        var near = (i > 0 && base[idx - 1]) || (i < RES - 1 && base[idx + 1]) ||
+                   (j > 0 && base[idx - RES]) || (j < RES - 1 && base[idx + RES]);
         if (near) { this.inside[idx] = 1; total++; }
       }
     }

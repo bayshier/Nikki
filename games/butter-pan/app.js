@@ -23,6 +23,7 @@
   var DONE_COV = 0.90;        // 判过关的覆盖率（剩量提示会引导玩家继续涂）
   var HINT_COV = 0.78;        // 剩量提示的覆盖率门槛
   var HINT_IDLE = 1.6;        // 停止新增涂抹多久后提示（秒）
+  var STUCK_IDLE = 5.0;       // 软锁保护：覆盖率 ≥ DONE_COV-5% 且停手这么久，直接判过（秒）
   var SWAP_T = 0.9;           // 换锅闪光时长（秒）
   var PAN_LABELS = ['圆锅', '方锅', '心形锅'];
 
@@ -680,6 +681,9 @@
         repaintFloor(true);
       }
       if (cov >= DONE_COV) completePan();
+      // 软锁保护：已经涂到 85% 以上、停手 5 秒还没涂满（剩下的多半是够不到的死角），直接判过。
+      // 卡在"看起来涂满了却不过关"比宽松通关伤人得多
+      else if (cov >= DONE_COV - 0.05 && state.t - state.lastCoatT > STUCK_IDLE) completePan();
     }
 
     if (state.phase === 'swap') {
