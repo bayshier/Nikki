@@ -91,7 +91,8 @@
   `python3 tools/artgen.py list|slots|covers|all [--only a,b] [--force]`:串行、每张间隔 ≥20 秒
   (并发 3 路就 429)、断点续跑、白底抠图、按规格落盘。**提示词和游戏一起进仓库**,
   想重出某张图就改 `SLOTS` / `COVERS` 再跑。密钥由 `qwen-image` 技能的 `imggen.py` 从
-  `~/.zcode/v2/provider_config.json` 读,换机器要保证这个文件在。
+  `~/.zcode/v2/provider_config.json` 读,换机器要保证这个文件在。**改了提示词要删 `/tmp/artgen_raw/<key>.png`**
+  (原图缓存键是输出路径,不含提示词,`--force` 只重做抠图)。清单里的 `xhs` 现在也承接合集内部的全图贴图(不抠图)。
 - **游戏内精灵走美术槽位**(`shared/art-slots.js`):游戏声明
   `ArtSlots.define("<game>", { 槽位: { file, size:[w,h] } })`,绘制处写
   `if (!ArtSlots.draw(ctx, "<game>", "槽位", x, y, 尺寸, 旋转)) { …代码兜底画法… }`。
@@ -118,6 +119,12 @@
   `node <design 技能目录>/scripts/audit.mjs "http://127.0.0.1:8931/<路径>" --project --all`。
   注意它会把守塔 / 高尔夫 / 消消乐误判成"幻灯片",报出的文字重叠 / 超出画布 / 打印样式是假阳性
   (坐标里出现负数就是这类),这几款直接看截图。
+- **开局 / 结算面板统一用「实心纸卡 + 深色字」**(`.ovcard`,卡丁车 / 高尔夫 / 高尔夫 3D / 弹幕 / 守塔已是):
+  半透明深底 + 白字压在 HUD 上,手机上糊成一团。结算页如果复用 `#overlay` 做 `innerHTML`,记得把内容包进
+  `<div class="ovcard">`。画布游戏的字号按**缩放后**的尺寸算(960 宽画布缩到 360,13px 只剩 5px)。
+- three-kit 的 `initRenderer` 不管尺寸:每个 3D 游戏必须自己 `renderer.setSize(cv.clientWidth, cv.clientHeight, false)`
+  并设 `camera.aspect`,监听 resize(卡丁车从没调过,一直拿 canvas 默认 300×150 的缓冲被 CSS 拉伸)。
+- 竖屏手机上 3D 画布要撑满高度(`height: calc(100dvh - 头部)`),别留一条 16:9 的窄带。
 - **小游戏接 BGM**:`shared/bgm.js` 复用艺术长卷的曲库(`shared/art-music.js`),一行
   `BGM.use(曲目号, "#overlay", "放开关的容器")`;遮罩显示时停、对局中播、切后台停。
 
@@ -141,6 +148,9 @@
 
 ## 验证方式
 
+- **全集合集体检两条命令**:`node tools/scorecard.mjs`(静态:公共层接入 / 固定步长 / 美术槽位 / 页面规范,一张表)
+  和 `tools/shot-harness.mjs`(ZCode 浏览器里跑:真页面、真 rAF、手机尺寸,每款截「标题 / 开局 / 玩两秒」,
+  拼成对比图看哪款还是代码色块、哪款下面空着半屏)。改版前先跑这两条拿基线。
 - 零构建没有测试框架;3D 游戏留确定性钩子(参考 `window.__golf3d.step(n)`,
   后台标签 rAF 冻结时也能跑物理断言),改动后起本地服务 + 浏览器冒烟。
 - **本地服务用 `python3 tools/serve.py 8931`**(带 `Cache-Control: no-store`),不要用
