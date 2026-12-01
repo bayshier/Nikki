@@ -90,6 +90,11 @@
           if (bt) bt.textContent = fmt(best / 1000);
         }
       });
+      // 平台按钮只在能力存在时显示:浏览器 / 低版本里不画,免得出现点了没反应的按钮
+      // (版本号是异步解析出来的,所以要等 init 回调再判)
+      gatePlatformButton('btnFollow', window.PWPlatform.canFollow && window.PWPlatform.canFollow());
+      gatePlatformButton('btnShare', window.PWPlatform.canShare());
+      gatePlatformButton('btnReward', window.PWPlatform.canReward());
     });
 
     bindInput();
@@ -152,10 +157,10 @@
     wall.position.set(0, 2.2, -4.4);
     scene.add(wall);
 
-    // 木台面 + 黑色玻璃灶面板
+    // 木台面 + 黑色玻璃灶面板（台面材质色压一点暖,不然贴图经 ACES 会发白）
     var table = new THREE.Mesh(
       new THREE.BoxGeometry(9, 0.5, 6),
-      new THREE.MeshStandardMaterial({ map: window.BPTextures.wood(), roughness: 0.82 })
+      new THREE.MeshStandardMaterial({ map: window.BPTextures.wood(), color: 0xe2ccb0, roughness: 0.82 })
     );
     table.position.set(0, -0.56, 0.6);
     scene.add(table);
@@ -179,10 +184,18 @@
       scene.add(leg);
     }
 
-    // 锅影：灶面上的暗圆（不随锅转——锅倾斜时影子不动=强倾斜暗示）
+    // 锅影：灶面上的暗圆（不随锅转——锅倾斜时影子不动=强倾斜暗示）。
+    // 用径向渐变做软边,以前是硬边圆片,像贴了张黑纸
+    var shC = document.createElement('canvas'); shC.width = shC.height = 128;
+    var shX = shC.getContext('2d');
+    var grad = shX.createRadialGradient(64, 64, 10, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+    grad.addColorStop(0.55, 'rgba(0,0,0,0.38)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    shX.fillStyle = grad; shX.fillRect(0, 0, 128, 128);
     var shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.28, 40),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })
+      new THREE.PlaneGeometry(2.9, 2.9),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false })
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.set(0, -0.235, 0.02);
@@ -205,20 +218,33 @@
     loadPan(0);
   }
 
-  // ---- 黄油块：圆角长方体（RoundedBox 感：普通盒+高 env 强度也够） -------------
+  // ---- 黄油块：圆角长方体 ---------------------------------------------------------
+  // 用带斜角的挤出几何做真正的圆角(以前是普通 Box,看着像一块黄肥皂);表面低粗糙度 +
+  // 一点自发光,像刚从冰箱拿出来开始发亮的那种润
   function makeButter(env) {
-    var g = new THREE.BoxGeometry(BUTTER_SIZE, BUTTER_SIZE * 0.62, BUTTER_SIZE, 2, 2, 2);
+    var S = BUTTER_SIZE, H = S * 0.62, R = S * 0.2, B = S * 0.07, hw = S / 2 - B;
+    var sh = new THREE.Shape();
+    sh.moveTo(-hw + R, -hw);
+    sh.lineTo(hw - R, -hw); sh.quadraticCurveTo(hw, -hw, hw, -hw + R);
+    sh.lineTo(hw, hw - R); sh.quadraticCurveTo(hw, hw, hw - R, hw);
+    sh.lineTo(-hw + R, hw); sh.quadraticCurveTo(-hw, hw, -hw, hw - R);
+    sh.lineTo(-hw, -hw + R); sh.quadraticCurveTo(-hw, -hw, -hw + R, -hw);
+    var g = new THREE.ExtrudeGeometry(sh, {
+      depth: H - 2 * B, bevelEnabled: true, bevelThickness: B, bevelSize: B - 0.002,
+      bevelSegments: 5, curveSegments: 8
+    });
+    g.rotateX(-Math.PI / 2);               // 挤出方向转到 Y 轴,块躺平
+    g.translate(0, H / 2, 0);              // 几何中心落到原点
     var m = new THREE.MeshStandardMaterial({
-      color: 0xffb61e,                  // 浓奶黄（sRGB+ACES 下仍保饱和）
-      roughness: 0.22,
+      color: 0xf39a14,                  // 深一档的奶黄:ACES 色调映射会把亮色冲白,起点要够饱和
+      roughness: 0.16,
       metalness: 0.0,
       envMap: env,
-      envMapIntensity: 0.35,
-      emissive: 0x9a6a00,
-      emissiveIntensity: 0.42
+      envMapIntensity: 0.3,
+      emissive: 0x5c3a00,
+      emissiveIntensity: 0.22
     });
-    var mesh = new THREE.Mesh(g, m);
-    mesh.position.y = BUTTER_SIZE * 0.31 + 0.012;
+    var mesh = new THREE.Mesh(g, m);       // 几何中心在原点,离地高度由 update 按融化程度摆(app.js 稍后)
     var grp = new THREE.Group();
     butterCore = mesh;
     grp.add(mesh);
@@ -631,8 +657,8 @@
     else { szz *= (1 - sq); sxx *= (1 + sq); }
     if (butterCore) {
       butterCore.scale.set(sxx, (0.35 + state.melt * 0.65) * (1 - sq * 0.6), szz);
-      // 材质随融化更油亮
-      butterCore.material.roughness = 0.28 + (1 - state.melt) * 0.18;
+      // 材质随融化更油亮（未化 0.26 → 全化 0.14）
+      butterCore.material.roughness = 0.14 + (1 - state.melt) * 0.12;
     }
     // 贴地：锅倾斜时黄油 y 要贴着倾斜的锅面（本地系下沿 = 组旋转后的面）
     butterMesh.position.y = BUTTER_SIZE * 0.31 * (0.35 + state.melt * 0.65) * (1 - sq * 0.6) + 0.012;
@@ -856,6 +882,10 @@
   };
 
   // ---- 结算按钮 --------------------------------------------------------------------
+  function gatePlatformButton(id, ok) {
+    var el = document.getElementById(id);
+    if (el && !ok) el.style.display = 'none';
+  }
   document.addEventListener('DOMContentLoaded', function () {
     var b1 = document.getElementById('btnRetry');
     if (b1) b1.addEventListener('click', startGame);
@@ -865,6 +895,8 @@
     if (b3) b3.addEventListener('click', function () { window.PWPlatform.share(); });
     var b4 = document.getElementById('btnReward');
     if (b4) b4.addEventListener('click', function () { window.PWPlatform.reward(); });
+    var b5 = document.getElementById('btnFollow');
+    if (b5) b5.addEventListener('click', function () { window.PWPlatform.follow(); });
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

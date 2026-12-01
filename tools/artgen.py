@@ -20,6 +20,7 @@
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -134,6 +135,59 @@ COVERS = {
                  "brown cockroach, comic impact burst and motion lines"),
 }
 
+# 整图贴图 / 背景:要平铺、无透视、受光均匀
+STYLE_TEX = ("seamless tileable texture, flat frontal orthographic view, even soft lighting, "
+             "no perspective, no shadows, no vignette, no text, no watermark, no border, high detail")
+STYLE_SPRITE = ("cute cartoon game sprite, thick clean dark outline, vivid saturated colors, simple cel shading, "
+                "seen from directly above, single object perfectly centered, isolated on pure solid white "
+                "background, no shadow, no ground, no text, no watermark, full object visible")
+
+# ── 小红书小工具三款游戏的美术(2026-12-01) ──────────────────────────
+# 平台规范禁止一切网络请求、上传还有文件类型白名单(实测拒 wav),所以游戏里用的
+# 是 base64 内嵌的 JS 数据文件;这里只负责出源图到 assets/xhs/<游戏>/,
+# 内嵌见各游戏目录下 art-data.js 的头注释。
+# 条目: (游戏, 名称, 类型, 宽, 高, 生成尺寸, 提示词)
+#   sprite = 白底抠图透明 PNG(精灵、图标)
+#   tex    = 整图 JPEG(贴图 / 背景,不抠图;居中裁到目标比例)
+XHS = [
+    # 拖鞋大作战:精灵(俯视,小强朝右)+ 竖屏厨房背景
+    ("slipper-battle", "roach", "sprite", 256, 256, None,
+     "a cartoon cockroach seen from directly above, facing right, glossy reddish-brown oval body "
+     "with a lighter wing line, six spiky legs spread out to the sides, two long antennae pointing "
+     "forward, comically angry little face"),
+    ("slipper-battle", "roach-flat", "sprite", 256, 256, None,
+     "a cartoon cockroach squashed completely flat by a slipper, seen from directly above, facing right, "
+     "flattened splat silhouette with splayed bent legs and drooping antennae, dizzy crossed eyes, "
+     "a little green goo around it"),
+    ("slipper-battle", "slipper", "sprite", 256, 256, None,
+     "a cozy fluffy pink house slipper seen from directly above, toe pointing up, thick soft straps, "
+     "a small cute bow on top"),
+    ("slipper-battle", "wp-spray", "sprite", 128, 128, None,
+     "an aerosol insect spray can, bright green can with a yellow cap and a tiny cockroach crossed out on "
+     "the label, side view"),
+    ("slipper-battle", "wp-zap", "sprite", 128, 128, None,
+     "an electric bug zapper racket, yellow handle and silver mesh racket, small blue lightning bolts, side view"),
+    ("slipper-battle", "wp-trap", "sprite", 128, 128, None,
+     "a yellow sticky glue trap board with a small cartoon cockroach stuck on it, seen from above"),
+    ("slipper-battle", "kitchen", "tex", 720, 1280, "720x1280",
+     "cartoon game background illustration of a cozy kitchen floor at night seen from above at a slight "
+     "angle, pale checkered floor tiles in the middle, dark teal cabinets and counters along the top and "
+     "sides, a wooden table leg, a trash bin, a potted plant, warm lamp light, no people, no animals, "
+     "no insects, no text, vertical portrait composition with a clear empty floor area in the center"),
+    # 洗猪模拟器:谷仓墙面 / 泥地 / 栏木
+    ("pig-wash", "barn-wall", "tex", 512, 512, None,
+     "red painted wooden barn wall made of vertical weathered planks with peeling paint and nail heads"),
+    ("pig-wash", "pen-floor", "tex", 512, 512, None,
+     "packed dirt ground of a farm pig pen with scattered straw and small pebbles, seen from directly above"),
+    ("pig-wash", "fence-wood", "tex", 256, 256, None,
+     "rough natural wooden plank texture, light brown with visible grain knots"),
+    # 黄油锅锅:木台面 / 瓷砖墙
+    ("butter-pan", "counter", "tex", 512, 512, None,
+     "light oak butcher block wood countertop made of horizontal planks, warm honey color, subtle wood grain"),
+    ("butter-pan", "tiles", "tex", 512, 512, None,
+     "glossy white ceramic subway tile wall, light gray grout lines, subtle soft reflections"),
+]
+
 
 def gen_raw(key, prompt, style):
     """调技能脚本出一张原图(1024×1024 白底)。已有缓存的直接复用。"""
@@ -187,12 +241,18 @@ def jobs(what):
         for gid, (bg, prompt) in COVERS.items():
             yield dict(kind="cover", key="cover/" + gid, out=os.path.join(ROOT, "assets/covers/key", gid + ".jpg"),
                        w=960, h=720, bg=bg, prompt=prompt, style=STYLE_COVER)
+    if what in ("xhs", "list"):
+        for game, name, kind, w, h, gsize, prompt in XHS:
+            yield dict(kind="xhs-" + kind, key="xhs/" + game + "/" + name,
+                       out=os.path.join(ROOT, "assets/xhs", game, name + (".png" if kind == "sprite" else ".jpg")),
+                       w=w, h=h, gsize=gsize or "1024x1024", prompt=prompt,
+                       style=STYLE_SPRITE if kind == "sprite" else STYLE_TEX)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["list", "slots", "covers", "all"])
-    ap.add_argument("--only", default="", help="逗号分隔:槽位用 相对路径,封面用 游戏 id")
+    ap.add_argument("what", choices=["list", "slots", "covers", "xhs", "all"])
+    ap.add_argument("--only", default="", help="逗号分隔:槽位用 相对路径,封面用 游戏 id,xhs 用 游戏/名称")
     ap.add_argument("--force", action="store_true", help="目标已存在也重做(原图仍复用缓存)")
     a = ap.parse_args()
     only = {s.strip() for s in a.only.split(",") if s.strip()}
@@ -212,20 +272,28 @@ def main():
     print(f"待生成 {len(todo)} 张", flush=True)
     last = 0.0
     for j in todo:
-        raw, fresh = gen_raw(j["key"], j["prompt"], j["style"])
+        raw, fresh = gen_raw(j["key"], j["prompt"], j["style"])   # 原图缓存里已有的(含用命令行单独出的竖屏图)直接复用
         if fresh and last:
             time.sleep(GAP)                       # 两次真实出图之间留足间隔
         last = time.time()
         try:
-            sub = cutout(raw)
-            canvas = fit(sub, j["w"], j["h"], 0.93 if j["kind"] == "slot" else 0.90)
             os.makedirs(os.path.dirname(j["out"]), exist_ok=True)
-            if j["kind"] == "slot":
-                canvas.save(j["out"], "PNG", optimize=True)
+            if j["kind"] == "xhs-tex":
+                # 整图:等比放大到盖住目标画布 → 居中裁剪 → 存 JPEG
+                im = Image.open(raw).convert("RGB")
+                k = max(j["w"] / im.width, j["h"] / im.height)
+                im = im.resize((max(j["w"], round(im.width * k)), max(j["h"], round(im.height * k))), Image.LANCZOS)
+                x0, y0 = (im.width - j["w"]) // 2, (im.height - j["h"]) // 2
+                im.crop((x0, y0, x0 + j["w"], y0 + j["h"])).save(j["out"], "JPEG", quality=84, optimize=True)
             else:
-                plate = Image.new("RGB", (j["w"], j["h"]), j["bg"])
-                plate.paste(canvas, (0, 0), canvas)
-                plate.save(j["out"], "JPEG", quality=86, optimize=True, progressive=True)
+                sub = cutout(raw)
+                canvas = fit(sub, j["w"], j["h"], 0.93 if j["kind"].startswith("xhs-") or j["kind"] == "slot" else 0.90)
+                if j["kind"] in ("slot", "xhs-sprite"):
+                    canvas.save(j["out"], "PNG", optimize=True)
+                else:
+                    plate = Image.new("RGB", (j["w"], j["h"]), j["bg"])
+                    plate.paste(canvas, (0, 0), canvas)
+                    plate.save(j["out"], "JPEG", quality=86, optimize=True, progressive=True)
             print(f"[ok] {j['key']} → {os.path.relpath(j['out'], ROOT)} "
                   f"({os.path.getsize(j['out']) // 1024} KB, 原图{'新出' if fresh else '缓存'})", flush=True)
         except Exception as e:

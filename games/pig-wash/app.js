@@ -120,13 +120,39 @@
   // 竖屏时相机距离最远 ~9.3（updateCamera 反推），墙必须放 ±10 之外才不挡视线
   var FARM_WALL = 10;        // 内墙面
   var FLOOR_Y = -1.06;       // 地板（猪脚 -1.05 踩在上面）
+  var WALL_H = 3.4;          // 墙高（天花板下沿 = FLOOR_Y + WALL_H）
+  // 相机最高只能到这里：再高就穿到天花板上面，整屏只剩天花板的背面（竖屏黑屏的病根）
+  var CAM_MAX_Y = FLOOR_Y + WALL_H - 0.38;
+  // 内嵌贴图（tex-data.js 提供 window.PW_TEX = { barn: 谷仓红板墙, floor: 泥地, wood: 栏木 }）。
+  // 小工具规范禁止一切网络请求，图片只能 base64 内嵌；解码是异步的：先按纯色渲染，
+  // 图一到就换上并 needsUpdate。没提供的图保持纯色，零图片也能跑。
+  // tint：贴图自带颜色，材质色当"调色滤镜"用（白 = 原色，灰 = 压暗）
+  function texMat(color, texName, rx, ry, tint) {
+    var mat = new THREE.MeshLambertMaterial({ color: color });
+    var src = window.PW_TEX && window.PW_TEX[texName];
+    if (!src) return mat;
+    var im = new Image();
+    im.onload = function () {
+      var tex = new THREE.Texture(im);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry);
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;                 // r128 的构造函数不会自动置位,不写这行贴图永远不上传(采样全黑)
+      mat.map = tex;
+      mat.color.setHex(tint == null ? 0xffffff : tint);
+      mat.needsUpdate = true;
+    };
+    im.src = src;
+    return mat;
+  }
   function buildFarm() {
     var g = new THREE.Group();
-    var wood = new THREE.MeshLambertMaterial({ color: 0x8a6a48 });
-    var woodDark = new THREE.MeshLambertMaterial({ color: 0x6e5438 });
-    var wallRed = new THREE.MeshLambertMaterial({ color: 0xa6544c });
+    // 栏木 / 柱子：同一张木纹，柱子压暗一档区分层次
+    var wood = texMat(0x8a6a48, 'wood', 3, 1);
+    var woodDark = texMat(0x6e5438, 'wood', 3, 1, 0x9a8a7c);
+    var wallRed = texMat(0xa6544c, 'barn', 6, 1);
     var trim = new THREE.MeshLambertMaterial({ color: 0xd8d2c4 });
-    var floorMat = new THREE.MeshLambertMaterial({ color: 0x8f7f6a });
+    var floorMat = texMat(0x8f7f6a, 'floor', 6, 6);
     var strawMat = new THREE.MeshLambertMaterial({ color: 0xd0a95c });
     var puddleMat = new THREE.MeshLambertMaterial({ color: 0x57432a });
     var metal = new THREE.MeshLambertMaterial({ color: 0x9aa1a8 });
@@ -168,7 +194,7 @@
     }
 
     // 谷仓墙 ×4 + 白踢脚 + 角柱 + 房梁（顶不封，光从上进来）
-    var wallSpan = FARM_WALL * 2 + 0.6, WH = 3.4;
+    var wallSpan = FARM_WALL * 2 + 0.6, WH = WALL_H;
     var wallGeo = new THREE.BoxGeometry(wallSpan, WH, 0.3);
     put(wallGeo, wallRed, 0, FLOOR_Y + WH / 2, -FARM_WALL - 0.15);
     put(wallGeo, wallRed, 0, FLOOR_Y + WH / 2, FARM_WALL + 0.15);
@@ -190,8 +216,10 @@
     put(beamGeo, wood, 0, FLOOR_Y + WH - 0.1, -3);
     put(beamGeo, wood, 0, FLOOR_Y + WH - 0.1, 0);
     put(beamGeo, wood, 0, FLOOR_Y + WH - 0.1, 3);
-    // 天花板（封顶成房间内部；无阴影贴图，不影响地面照明）
-    put(new THREE.BoxGeometry(wallSpan, 0.16, wallSpan), woodDark, 0, FLOOR_Y + WH + 0.08, 0);
+    // 天花板（封顶成房间内部；无阴影贴图，不影响地面照明）。
+    // 底面朝下照不到灯,用纯深色会成一块黑板压在竖屏顶上;加自发光提成暖色木板
+    var ceilingMat = new THREE.MeshLambertMaterial({ color: 0xc9a878, emissive: 0x6a4e30 });
+    put(new THREE.BoxGeometry(wallSpan, 0.16, wallSpan), ceilingMat, 0, FLOOR_Y + WH + 0.08, 0);
 
     // 吊灯（猪头上方）
     put(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 6), woodDark, 0.55, FLOOR_Y + WH - 0.35, 0);
@@ -237,7 +265,8 @@
     spraying: false, rotating: false,
     lastX: 0, lastY: 0,
     hitLocal: null, hitWorld: null, hitNormal: null,
-    done: false, seed: 1, washed: 0
+    done: false, seed: 1, washed: 0,
+    hinted: false            // 本头猪是否已经弹过"翻面冲肚子"的卡关提示
   };
 
   // ---- 拾取：屏幕点 → three Raycaster → 猪表面（局部坐标 + 法线） ---------------
@@ -567,7 +596,12 @@
     var hFovHalf = Math.atan(Math.tan(vFov / 2) * aspect);
     var dist = 1.55 / Math.tan(hFovHalf);   // 猪身加长后留 10% 余量
     if (dist < CAM_DIST) dist = CAM_DIST;
-    camera.position.set(0, Math.sin(CAM_ELEV) * dist + 0.1, Math.cos(CAM_ELEV) * dist);
+    // 距离越远相机越高（固定仰角）。竖屏（宽高比 < 0.59）时会升到 2.6 以上，
+    // 而天花板下沿在 2.34 —— 相机穿到天花板上面，看到的只有天花板背面。
+    // 修法：高度封顶在天花板下方，仰角随之压低，但相机到猪的距离不变（猪看着一样大）。
+    var camY = Math.min(Math.sin(CAM_ELEV) * dist + 0.1, CAM_MAX_Y);
+    var hz = Math.sqrt(Math.max(0.5, dist * dist - (camY - 0.1) * (camY - 0.1)));
+    camera.position.set(0, camY, hz);
     camera.lookAt(0, -0.05, 0);
     camera.updateMatrixWorld();
   }
@@ -767,7 +801,22 @@
       mudTex.needsUpdate = true;
       if (barFill) barFill.style.width = '100%';
       onWashed();
+      return;
     }
+    // 卡关提示:泥量已经很少、但还有深斑没洗掉 —— 多半在肚子 / 下巴底下,正面怎么冲都够不到。
+    // 实测通关卡在这里最容易让人以为"坏了",所以覆盖率一低就提醒翻面
+    if (!state.done && !state.hinted && cov < 0.08 && mud.worst() >= WORST_MAX) {
+      state.hinted = true;
+      setTip('还有一块深色泥斑！翻个面，把肚子和下巴底下也冲冲', true);
+    }
+  }
+
+  var tipEl = document.getElementById('tip');
+  var TIP_DEFAULT = tipEl ? tipEl.textContent : '';
+  function setTip(text, hot) {
+    if (!tipEl) return;
+    tipEl.textContent = text;
+    tipEl.className = hot ? 'tip hot' : 'tip';
   }
 
   function frame(t) {
@@ -824,6 +873,8 @@
   function nextPig() {
     state.seed++;
     state.done = false;
+    state.hinted = false;
+    setTip(TIP_DEFAULT, false);
     state.hitLocal = null; state.hitWorld = null;
     mud.generate(state.seed);
     if (calibDirs) { mud.calibrate(calibDirs); }
@@ -859,6 +910,8 @@
     if (btnShare) btnShare.addEventListener('click', function () { PWPlatform.share(); });
     var btnReward = document.getElementById('btnReward');
     if (btnReward) btnReward.addEventListener('click', function () { PWPlatform.reward(); });
+    var btnFollow = document.getElementById('btnFollow');
+    if (btnFollow) btnFollow.addEventListener('click', function () { PWPlatform.follow(); });
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -884,6 +937,9 @@
     PWPlatform.init(function () {
       PWPlatform.keepScreenOn(true);
       PWPlatform.load('washed', 0, function (n) { state.washed = n || 0; });
+      // 平台按钮只在能力存在时显示:浏览器 / 低版本里不画,免得出现点了没反应的按钮
+      var bf = document.getElementById('btnFollow');
+      if (bf && !PWPlatform.canFollow()) bf.style.display = 'none';
       var br = document.getElementById('btnReward');
       if (br && !PWPlatform.canReward()) br.style.display = 'none';
       var bs = document.getElementById('btnShare');

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var MIN = { storage: 9460, vibrate: 9500, share: 9530, reward: 9533, keepScreenOn: 9550 };
+  var MIN = { storage: 9460, vibrate: 9500, follow: 9510, share: 9530, reward: 9533, keepScreenOn: 9550 };
 
   var buildVersion = null;      // 7 位原始值；null = 版本未知
   var versionResolved = false;
@@ -91,6 +91,17 @@
         var r = m.vibrateShort({ type: heavy ? 'heavy' : 'light' });
         if (r && r.catch) r.catch(function () {});
       } catch (e) { /* 忽略 */ }
+    },
+
+    // ---- 关注作者（§3.15，9.51+）：涨粉主入口，结算卡片上给一个红按钮 ---------------
+    canFollow: function () { return atLeast(MIN.follow) && !!mini() && typeof mini().followAuthor === 'function'; },
+    follow: function () {
+      if (!P.canFollow()) return false;
+      try {
+        var r = mini().followAuthor();
+        if (r && r.catch) r.catch(function () {});
+        return true;
+      } catch (e) { return false; }
     },
 
     // ---- 分享小工具卡片（§3.17，9.53+）：增长入口 ------------------------------

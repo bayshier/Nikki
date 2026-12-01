@@ -17,6 +17,27 @@
   再跑 `python3 tools/sync_pelican.py` 同步进合集(脚本只做三件事:复制 `js/`、改写 index.html
   的 importmap 并挂上 `common.js`、把用到的 addons 补到 `vendor/three/addons/`)。
   上游里所有合集相关代码都用 `typeof Nikki !== 'undefined'` 守卫,独立运行时自动跳过。
+- **`games/slipper-battle/`、`games/pig-wash/`、`games/butter-pan/` 是小红书小工具的独立包,
+  不接合集公共层**(用户明确要求:不走 Nikki 钱包 / 存档 / 每日挑战),见下方「小红书小工具约定」。
+
+## 小红书小工具约定(三款独立包)
+
+- 平台规则(官方文档站外网打不开,以下是代码里已落实的约束):`window.xhs.miniTool` API 按客户端
+  build 号门控(`platform.js` 的 `MIN` 表:存储 9460 / 振动 9500 / 关注 9510 / 分享 9530 / 赞赏 9533 / 常亮 9550);
+  **禁止一切网络请求**(§3.2)、禁止内联脚本和行内事件(§2.5)、禁 eval / Worker / WASM / iframe;
+  上传有文件类型白名单(wav 实测被拒)。
+- 所以**美术与音频全部 base64 内嵌**:`art-data.js` / `tex-data.js` / `audio-data.js` 是生成物,不要手改。
+  出图走 `python3 tools/artgen.py xhs --only <名字>`,源图落 `assets/xhs/<game>/`,再转 WebP(体积约为 PNG 的 1/5)
+  写进数据文件;游戏里图没到位就用代码绘制 / 纯色材质兜底,零图片也能跑。
+- three.js 是 r128 UMD:`new THREE.Texture(img)` 之后必须手动 `tex.needsUpdate = true`,否则 version 停在 0
+  永远不上传,采样全黑(洗猪墙体贴图踩过)。
+- IIFE 空参调用时 `_host` 是 undefined:读 `_host.xxx` 之前先判空,全局注入值(`SB_EDITION` / `G`)要从
+  `globalThis` 上取(拖鞋 core.js 踩过:加载即崩,`window.game` 不存在,画面全黑)。
+- 平台按钮(关注 / 分享 / 赞赏)只在能力存在时显示,浏览器里别出现点了没反应的按钮;
+  `platform.js` 的版本号是异步解析的,门控要放在 `PWPlatform.init` 回调里。
+- 这三款保留 `user-scalable=no`(拖拽玩法防止误触缩放),体检报的 noZoom 是有意为之。
+- 后台标签 rAF 不跑:测试用 `/tmp/xhs-test/raf-shim.js` 接管 `requestAnimationFrame` + `performance.now`,
+  `window.__step(n, ms)` 逐帧推进,画布内容在同一个 evaluate 里紧跟渲染 `toDataURL` 同步抓。
 
 ## 游戏循环约定(重要)
 

@@ -13,6 +13,23 @@
     return c;
   }
 
+  // 内嵌贴图（tex-data.js 提供 window.BP_TEX = { tiles: 瓷砖墙, wood: 木台面 }）。
+  // 小工具规范禁止一切网络请求，图片只能 base64 内嵌。做法：先把程序化版本画好当兜底，
+  // 图片解码完成后再整张盖到同一块画布上并 needsUpdate —— 纹理对象不变、材质不用重建，
+  // 没提供图片时也零图片可跑。
+  function overlayImage(canvas, tex, name) {
+    var src = window.BP_TEX && window.BP_TEX[name];
+    if (!src) return;
+    var im = new Image();
+    im.onload = function () {
+      var c = canvas.getContext('2d');
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.drawImage(im, 0, 0, canvas.width, canvas.height);
+      tex.needsUpdate = true;
+    };
+    im.src = src;
+  }
+
   // ---- 白色 Subway 瓷砖墙 ----------------------------------------------------
   function tileWall() {
     var c = makeCanvas(512, 512), ctx = c.getContext('2d');
@@ -34,7 +51,9 @@
     }
     var tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(5, 2.8);                 // 16×9 的墙,一块砖约 0.55 宽
     tex.encoding = THREE.sRGBEncoding;
+    overlayImage(c, tex, 'tiles');
     return tex;
   }
 
@@ -66,6 +85,7 @@
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(2, 2);
     tex.encoding = THREE.sRGBEncoding;
+    overlayImage(c, tex, 'wood');
     return tex;
   }
 
@@ -75,9 +95,9 @@
   }
 
   // ---- 锅底画布：颜色图 + 粗糙度图（GL 灰度） ---------------------------------
-  // 未涂：亮银拉丝（L≈176，冷调细条纹）——生锅底的金属感
-  // 已涂：深琥珀油膜（L 随涂抹量 168→110 渐深，边缘浅核心深）——像原作的融化黄油轨迹
-  // 粗糙度：未涂 0.82（哑光金属）→ 已涂 0.24（油亮镜面）；锅倾斜时油膜高光流动
+  // 未涂：深色不粘锅底（L≈56，冷调细条纹）—— 深底才衬得出金黄的油
+  // 已涂：金黄油膜（薄处琥珀 → 厚处亮金），像融化的黄油轨迹
+  // 粗糙度：未涂 0.62（半哑光不粘层）→ 已涂 0.16（油亮镜面）；锅倾斜时油膜高光流动
   // hint=true：未涂像素警示红
   function panFloor(coat) {
     var RES = coat.res;
@@ -114,17 +134,19 @@
       var n2 = hash1(idx * 1.7 + 13.7);
       // 拉丝条纹（沿 x 方向细纹理）
       var streak = Math.sin(idx % RES * 0.9 + n2 * 40) * 4;
-      // 未涂基底：暖调铸铝锅底（再压暗一点、加灰蓝金属调），贴边一圈更暗（内壁阴影）
-      var b0 = 108 + n * 8 + streak - (1 - edge) * 28;
-      var br = b0 + 2, bg = b0 + 1, bb = b0 - 4;
-      // 已涂油膜：边缘浅琥珀 → 核心深琥珀棕（跟未涂拉大亮度差）
-      var er = 196 - (1 - edge) * 22, eg = 132 - (1 - edge) * 18, eb = 54 - (1 - edge) * 10;
-      var cr = 128 + n * 12, cg = 80 + n * 9, cb = 32;
+      // 未涂基底：深色不粘锅底（炭灰带一点冷调），贴边一圈更暗（内壁阴影）。
+      // 以前是亮灰铝底(108)，和琥珀色油迹亮度太接近,一眼看不出哪涂了哪没涂
+      var b0 = 56 + n * 7 + streak * 0.8 - (1 - edge) * 22;
+      var br = b0, bg = b0 + 2, bb = b0 + 6;
+      // 已涂油膜：薄处琥珀(边缘) → 厚处金黄(核心),在深锅底上像融化的黄油轨迹。
+      // 颜色故意写得偏深偏饱和:渲染走 ACES 色调映射,太亮的黄会被冲成奶油白
+      var er = 214 - (1 - edge) * 26, eg = 128 - (1 - edge) * 20, eb = 36 - (1 - edge) * 10;
+      var cr = 246 + n * 3, cg = 170 - n * 10, cb = 46 - n * 6;
       // 新鲜层：刚涂上的油更亮更黄（像刚融化的热油），随 diffuse 衰减「渐干」
       var fr = coat.fresh ? coat.fresh[idx] / 255 : 0;
       if (fr > 0) {
-        er += (255 - er) * fr * 0.5; eg += (212 - eg) * fr * 0.5; eb += (96 - eb) * fr * 0.5;
-        cr += (236 - cr) * fr * 0.5; cg += (168 - cg) * fr * 0.5; cb += (64 - cb) * fr * 0.5;
+        er += (255 - er) * fr * 0.5; eg += (196 - eg) * fr * 0.5; eb += (80 - eb) * fr * 0.5;
+        cr += (255 - cr) * fr * 0.5; cg += (206 - cg) * fr * 0.5; cb += (84 - cb) * fr * 0.5;
       }
       var r = br + (er + (cr - er) * t - br) * t;
       var g = bg + (eg + (cg - eg) * t - bg) * t;
@@ -132,8 +154,8 @@
       var unpainted = coat.inside[idx] && coat.data[idx] < 120;
       if (hintMode && unpainted) { r = 235 + n * 18; g = 72 + n * 14; b = 58; }
       oC[0] = Math.round(r); oC[1] = Math.round(g); oC[2] = Math.round(b);
-      // 粗糙度：哑光 205 → 油亮 55；新鲜油更镜面（湿亮）
-      oR[0] = Math.round(205 - 150 * t - fr * 40 + n * 10);
+      // 粗糙度：不粘锅半哑光 158 → 油亮 42；新鲜油更镜面（湿亮）
+      oR[0] = Math.round(158 - 116 * t - fr * 30 + n * 10);
     }
     var outR = [0];
     function paint() {

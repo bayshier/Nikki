@@ -36,6 +36,9 @@
                transition: width 0.25s ease-out; }
     .tip { margin-top: 8px; font-size: 12px; opacity: 0.9;
            text-shadow: 0 1px 3px rgba(30, 40, 50, 0.5); }
+    /* 卡关提示态:黄底黑字,一眼看见 */
+    .tip.hot { background: #ffd25a; color: #3a2a08; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+               text-shadow: none; opacity: 1; }
     /* 结算/提示层：JS 切换 .show */
     .modal {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 3;
@@ -60,6 +63,7 @@
     }
     .btn:active { transform: translateY(1px); opacity: 0.9; }
     .btn.ghost { background: #eef1f4; color: #4a5563; box-shadow: none; font-weight: 600; }
+    .btn.follow { background: #ff2442; box-shadow: 0 6px 14px rgba(255, 36, 66, 0.3); }
     .fallback { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
                 padding: 30px; text-align: center; color: #3c4653; font-size: 15px; line-height: 1.7; }
     .fallback.show { display: flex; }
@@ -78,6 +82,7 @@
       <h2>洗得真干净！</h2>
       <p id="doneText">这头小猪焕然一新。</p>
       <button class="btn" id="btnNext" type="button">下一头</button>
+      <button class="btn follow" id="btnFollow" type="button">+ 关注作者 · 新作先玩</button>
       <button class="btn ghost" id="btnShare" type="button">分享给朋友</button>
       <button class="btn ghost" id="btnReward" type="button">请作者喝杯咖啡</button>
     </div>
@@ -93,6 +98,7 @@
   <script src="./mud.js"></script>
   <script src="./shaders.js"></script>
   <script src="./platform.js"></script>
+  <script src="./tex-data.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -33,6 +33,31 @@
   window.addEventListener('resize', resize);
   resize();
 
+  // ---- 安全区:刘海 / 底部指示条。env() 的值读不出来,借一个探针元素的 内边距 拿 ----
+  var safeProbe = document.createElement('div');
+  safeProbe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+    'padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(safeProbe);
+  function readSafe() {
+    var cs = getComputedStyle(safeProbe);
+    G.safeTop = parseFloat(cs.paddingTop) || 0;
+    G.safeBottom = parseFloat(cs.paddingBottom) || 0;
+  }
+  readSafe();
+  window.addEventListener('resize', readSafe);
+
+  // ---- 美术:base64 内嵌(art-data.js 提供 window.SB_ART = { 名称: 'data:image/png;base64,…' }) ----
+  // 规范禁止一切网络请求,所以图片不能当文件加载,只能内嵌;解码完成前 core.js 用代码绘制兜底。
+  // 源图与提示词见合集 tools/artgen.py 的 XHS 清单。
+  var imgs = {};
+  var ART = window.SB_ART || {};
+  Object.keys(ART).forEach(function (name) {
+    var im = new Image();
+    im.onload = function () { imgs[name] = im; };
+    im.src = ART[name];
+  });
+  G.img = imgs;
+
   // ---- 音效：WebAudio 解码 base64（官方白名单无音频文件类型，服务端实测拒绝 wav）----
   // audio-data.js（打包脚本生成）提供 window.SB_AUDIO_B64 = { slap: '<base64>', ... }
   // AudioContext + decodeAudioData 全本地解码，无网络请求；无 SB_AUDIO_B64 时回退包内 wav（本地开发）
@@ -74,7 +99,9 @@
   decodeAll();
 
   var B64_SRC = MODE === 'webaudio' ? window.SB_AUDIO_B64 : null;
-  NAMES.forEach(function (n) {
+  // Audio 元素回退模式才去拿包内 wav。webaudio 模式下别创建 —— 以前无条件创建,
+  // 浏览器会去请求 20 个并不存在的 wav(各 404 一条控制台报错)
+  if (MODE === 'element') NAMES.forEach(function (n) {
     // 回退模式：包内 wav（本地开发用）；每音效 2 实例轮换避免连发打断
     pool[n] = [0, 1].map(function () {
       var a = new Audio('assets/audio/' + n + '.wav');
@@ -135,16 +162,19 @@
     },
     // 通关结算页调起赞赏（内测能力，9.53.3+；未开通赞赏能力时平台自动失败，无害）
     reward: function () {
-      if (!mini || typeof mini.rewardAuthor !== 'function') return false;
+      if (!P.canReward()) return false;
       try {
         var r = mini.rewardAuthor();
         if (r && r.catch) r.catch(function () {});
         return true;
       } catch (e) { return false; }
     },
+    // 结算页要不要画「关注 / 赞赏」按钮:平台能力存在才画(浏览器里不画,免得出现点了没反应的按钮)
+    canFollow: function () { return !!(mini && typeof mini.followAuthor === 'function'); },
+    canReward: function () { return !!(mini && typeof mini.rewardAuthor === 'function'); },
     // 主界面/结算页引导关注作者（涨粉主入口，9.51+）
     follow: function () {
-      if (!mini || typeof mini.followAuthor !== 'function') return false;
+      if (!P.canFollow()) return false;
       try {
         var r = mini.followAuthor();
         if (r && r.catch) r.catch(function () {});

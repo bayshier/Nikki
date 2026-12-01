@@ -73,6 +73,7 @@
     }
     .btn:active { transform: translateY(1px); opacity: 0.9; }
     .btn.ghost { background: #eef1f4; color: #4a5563; box-shadow: none; font-weight: 600; }
+    .btn.follow { background: #ff2442; box-shadow: 0 6px 14px rgba(255, 36, 66, 0.3); }
     .bestrow { margin-top: 12px; font-size: 13px; color: #7a8087; }
     .bestrow b { color: #d99413; font-variant-numeric: tabular-nums; }
     #bestTag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
@@ -124,6 +125,7 @@
     <div class="pantimes" id="panTimes"></div>
     <div class="bestrow">最快纪录：<b id="bestTime">--</b><span id="bestTag">新纪录！</span></div>
     <button class="btn" id="btnRetry" type="button">再来一次</button>
+    <button class="btn follow" id="btnFollow" type="button">+ 关注作者 · 新作先玩</button>
     <button class="btn ghost" id="btnShare" type="button">分享给朋友</button>
     <button class="btn ghost" id="btnReward" type="button">请作者吃块黄油</button>
   </div>
@@ -136,6 +138,7 @@
   <script src="./platform.js"></script>
   <script src="./shapes.js"></script>
   <script src="./coat.js"></script>
+  <script src="./tex-data.js"></script>
   <script src="./textures.js"></script>
   <script src="./app.js"></script>
 </body>
