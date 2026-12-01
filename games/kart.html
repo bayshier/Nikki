@@ -183,6 +183,28 @@ const CATS = [
   { id: "daer", name: "大儿", body: 0xff9e5e },
   { id: "ali", name: "阿狸", body: 0xd9776e },
 ];
+/* 骑手的脸:合集里 8 只真猫的照片(assets/cats/<id>.png)贴在方块头前面、头盔面罩下面。
+   照片不是正方形就裁中间的正方形;图没到之前先用身体色,别出现白块 */
+const faceMats = {};
+const faceTex = new THREE.TextureLoader();
+function faceMat(cat) {
+  if (faceMats[cat.id]) return faceMats[cat.id];
+  const m = new THREE.MeshStandardMaterial({ color: cat.body, roughness: 0.85 });
+  faceTex.load(`../assets/cats/${cat.id}.png`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    const im = t.image, w = im && im.width, h = im && im.height;
+    if (w && h) {
+      const r = w / h; let rw = 1, rh = 1;
+      if (r < 1) rh = r; else if (r > 1) rw = 1 / r;      // 先裁中间的正方形
+      const Z = 1.2; rw /= Z; rh /= Z;                     // 再放大 1.2 倍,窗口往下偏一点:
+      t.repeat.set(rw, rh);                                 // 头盔会盖住上半张脸,让眼睛鼻子落在面罩下面
+      t.offset.set((1 - rw) / 2, Math.max(0, (1 - rh) / 2 - 0.08));
+    }
+    m.map = t; m.color.setHex(0xffffff); m.needsUpdate = true;
+  }, undefined, () => { /* 图缺了就保持身体色 */ });
+  faceMats[cat.id] = m;
+  return m;
+}
 
 /* ═══════════════════════════════════════════════════════════
    二、赛道:猫岛环线(中心样条 + 路宽)
@@ -523,16 +545,19 @@ function buildKart(cat, isPlayer) {
   }
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 10),
     new THREE.MeshStandardMaterial({ color: isPlayer ? 0xffd56b : 0x5a7a9a, roughness: 0.35 }));
-  helmet.position.set(0, 1.12, 0.05);
+  helmet.position.set(0, 1.2, 0.02);          // 往上抬一点,把脸让出来
+  helmet.scale.set(1, 0.9, 1);
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.1),
     new THREE.MeshStandardMaterial({ color: 0x8ad8e8, roughness: 0.2 }));
-  visor.position.set(0, 1.1, 0.42);
+  visor.position.set(0, 1.2, 0.44);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), faceMat(cat));
+  face.position.set(0, 0.95, 0.362);          // 和方块头的前脸一样大、贴平,像脸而不是贴纸
   const earG = new THREE.ConeGeometry(0.12, 0.22, 4);
   const earL = new THREE.Mesh(earG, bodyM); earL.position.set(-0.22, 1.5, 0.05);
   const earR = new THREE.Mesh(earG, bodyM); earR.position.set(0.22, 1.5, 0.05);
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.4, 0.34), bodyM);
   torso.position.set(0, 0.62, 0.05);
-  rider.add(torso, head, helmet, visor, earL, earR);
+  rider.add(torso, head, helmet, visor, face, earL, earR);
   g.add(chassis, nose, bumper, sideL, sideR, spoiler, spPostL, spPostR, pipeL, pipeR, seat, wheelPost, stWheel, rider);
   return { group: g, wheels, rider, head, pipes: [pipeL, pipeR] };
 }
@@ -1080,6 +1105,7 @@ document.getElementById("btn-start").onclick = () => {
    ═══════════════════════════════════════════════════════════ */
 window.__kart = {
   G, get racers() { return racers; }, get player() { return player; },
+  scene, camera, renderer,                           // 测试脚本可以自己摆相机渲染一帧截图(看骑手的脸等)
   startRace, trackPts, trackTan, HALF_W,
   autopilot: true,
   step(n = 1) {
