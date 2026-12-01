@@ -8,6 +8,8 @@
     <meta name="theme-color" content="#ff97bf">
     <title>🧮 多巴算术祭</title>
     <!-- 主题变量写在本页 <style> 的 :root 里(原先还 link 了一个并不存在的 ../style.css,每次加载都 404) -->
+    <!-- 合集自托管字体:页面 font-family 写了 Nunito 却一直没加载,这里补上 -->
+    <link rel="stylesheet" href="../../shared/fonts.css">
     <style>
         /* ============================================================
            多巴算术祭 · 汉化复刻版
@@ -478,6 +480,7 @@
         </div>
     </div>
 
+    <script src="../../shared/common.js"></script>
     <script>
     /* ============================================================
      * 多巴算术祭 · 汉化复刻版
@@ -490,6 +493,21 @@
         var save = { best: 0, cleared: 0, motion: 1, muted: false, seenHow: false };
         try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { }
         function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
+
+        /* ===== 合集公共层(与其它游戏同一套):最佳成绩键 + 钱包发币 + 每日挑战 =====
+         * 独立运行(没有 common.js)时 Nikki 不存在,直接跳过;任何异常都不能影响结算 */
+        function nikkiReport(score) {
+            var coins = 0;
+            try {
+                if (typeof Nikki === 'undefined') return 0;
+                if (score > Nikki.jget('nikki_dopa_best', 0)) Nikki.jset('nikki_dopa_best', score);
+                coins = 20 + Math.min(80, Math.floor(score / 10));   /* 完成一组 20 金币起,分数越高越多,封顶 100 */
+                Nikki.Wallet.add(coins);
+                var gain = Nikki.Daily.report('dopa', { cleared: save.cleared });
+                if (gain) coins += gain.reward;
+            } catch (e) { }
+            return coins;
+        }
 
         var $ = function (id) { return document.getElementById(id); };
 
@@ -874,6 +892,7 @@
             if (game.L > 0 && Math.pow(10, game.L) > save.best) { /* best 记总分 */ }
             if (save.best < 100) save.best = 100;
             persist();
+            var coins = nikkiReport(100);
 
             $('r-title').textContent = '🎉 基本关完成！';
             $('r-score').textContent = '100 分';
@@ -881,6 +900,7 @@
                 '用时 <b>' + Math.round((Date.now() - game.startTime) / 1000) + '</b> 秒<br>' +
                 '首答正确率 <b>' + rate + '%</b><br>' +
                 '多巴峰值 <b>' + fmtDopa(Math.pow(10, L)) + '</b><br>' +
+                (coins ? '结算:<b>+' + coins + '</b> 金币(全场通用)<br>' : '') +
                 (canExtra ? '🌟 达成加时赛资格！限时内每题 <b>10+5k</b> 分' : '🌟 首答正确率 80% 即可解锁加时赛');
             $('btn-extra').style.display = canExtra ? 'block' : 'none';
             show('scr-result');
@@ -902,12 +922,13 @@
             var rate = Math.round((N - game.wrongQ) / N * 100);
             if (game.score > save.best) save.best = game.score;
             persist();
+            var coinsAll = nikkiReport(game.score);
             $('r-title').textContent = '🎊 最终结果！';
             $('r-score').textContent = game.score + ' 分';
             $('r-rows').innerHTML =
                 '加时赛完成 <b>' + game.ek + '</b> 题<br>' +
                 '多巴峰值 <b>' + fmtDopa(Math.pow(10, L)) + '</b><br>' +
-                '击退链接… 啊不，答对题数与用时见上一屏<br>' +
+                (coinsAll ? '结算:<b>+' + coinsAll + '</b> 金币(全场通用)<br>' : '') +
                 '历史最佳 <b>' + save.best + '</b> 分';
             $('btn-extra').style.display = 'none';
             show('scr-result');

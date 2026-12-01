@@ -36,6 +36,7 @@
     box-shadow: 0 8px 0 -2px #f3b7cc, 0 18px 30px rgba(255,158,196,0.35);
     background: #fff6fa;
     touch-action: none;
+    max-width: 100%; height: auto;   /* 360px 棋盘 + 边框比窄屏的可用宽度宽,原来会顶到离屏幕边只剩 11px */
   }
   .tip { margin-top: 12px; font-size: 12px; font-weight: 800; color: var(--hk-muted); text-align: center; line-height: 1.7; }
   .modal-open .tip { visibility: hidden; }
@@ -49,7 +50,7 @@
   }
   .pad button:active { transform: translateY(3px); box-shadow: none; }
   .pad .blank { visibility: hidden; }
-  .pad .wide { grid-column: span 3; font-size: 14px; }
+  .pad .wide { grid-column: span 3; font-size: 14px; min-height: 44px; }   /* 暂停键原来只有 20px 高,手指点不准 */
   /* 弹窗 */
   .overlay {
     position: fixed; inset: 0; z-index: 50;

@@ -498,7 +498,7 @@ p { margin: 0; }
         <span class="cover"><img src="assets/covers/key/dopa.jpg" alt="" width="960" height="720" loading="lazy"></span>
         <span class="card-kind">策略与学习</span><h3>多巴算术祭</h3>
         <span class="card-desc">答对一题嗨一层,多巴值冲上亿的算术祭典</span>
-        <span class="card-best">边玩边练算术</span>
+        <span class="card-best" id="best-dopa">边玩边练算术</span>
       </a>
       <a class="paper card" data-cat="link" href="https://bayshier.github.io/destroy/" target="_blank" rel="noopener">
         <span class="cover"><img src="assets/covers/key/destroy.jpg" alt="" width="960" height="720" loading="lazy"></span>
@@ -583,6 +583,7 @@ p { margin: 0; }
   const pelicanText = pelican ? '单局最多 ' + pelican + ' 条鱼' : '还没骑过';
   set('best-pelican', pelicanText);
   set('best-pelican-grid', pelicanText);
+  const dopa = get('nikki_dopa_best', 0);            set('best-dopa', dopa ? '最高 ' + dopa + ' 分' : '边玩边练算术');
 
   /* 今日挑战:同一个 gameId 可能在子目录里,统一查表拿地址 */
   const PATHS = { memory: 'games/memory.html', pelican: 'games/pelican-isle/index.html', dopa: 'games/dopa/index.html', match3: 'games/match3/index.html' };

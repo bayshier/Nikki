@@ -96,7 +96,17 @@
   </div>
 
 <script src="../shared/common.js"></script>
+<script src="../shared/art-slots.js"></script>
 <script>
+/* 美术槽位:鱼干砖 / 饼干砖 / 星星砖 / 毛线球(复用高尔夫的)/ 猫爪拍(assets/art/breakout/paddle.png)。
+   图在就用图,没图自动退回下面的代码画法 */
+ArtSlots.define("breakout", {
+  fish:   { file: "../assets/icons/fish_snack.png", size: [256, 256] },
+  cookie: { file: "../assets/icons/cat_cookie.png",  size: [256, 256] },
+  star:   { file: "../assets/items/star.png",        size: [256, 256] },
+  ball:   { file: "../assets/art/golf/ball.png",     size: [128, 128] },
+  paddle: { file: "../assets/art/breakout/paddle.png", size: [256, 128] },
+});
 // ===== 猫咪打砖块(Breakout)=====
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const W = 400, H = 540;
@@ -106,11 +116,11 @@ const COLS = 8, BRICK_W = 42, BRICK_H = 20, BRICK_GAP = 5, BRICK_TOP = 64, SIDE 
 const MAX_LIVES = 3;
 // 每行主题:上排鱼干 30 分 → 中排爱心 20 分 → 底排星星 10 分
 const ROWS = [
-  { emoji: "🐟", pts: 30, fill: "#bfe4ff", edge: "#8ec9ef" },
-  { emoji: "🐟", pts: 30, fill: "#bfe4ff", edge: "#8ec9ef" },
-  { emoji: "💗", pts: 20, fill: "#ffc9dc", edge: "#ff9ec4" },
-  { emoji: "💗", pts: 20, fill: "#ffc9dc", edge: "#ff9ec4" },
-  { emoji: "⭐", pts: 10, fill: "#ffe9b3", edge: "#ffd166" },
+  { icon: "fish",   pts: 30, fill: "#bfe4ff", edge: "#8ec9ef" },
+  { icon: "fish",   pts: 30, fill: "#bfe4ff", edge: "#8ec9ef" },
+  { icon: "cookie", pts: 20, fill: "#ffc9dc", edge: "#ff9ec4" },
+  { icon: "cookie", pts: 20, fill: "#ffc9dc", edge: "#ff9ec4" },
+  { icon: "star",   pts: 10, fill: "#ffe9b3", edge: "#ffd166" },
 ];
 // 背景淡爪印装饰
 const paws = [
@@ -139,7 +149,7 @@ function buildBricks(lv) {
       const cfg = ROWS[r];
       bricks.push({
         x: SIDE + c * (BRICK_W + BRICK_GAP), y: BRICK_TOP + r * (BRICK_H + 6),
-        w: BRICK_W, h: BRICK_H, pts: cfg.pts, emoji: cfg.emoji, fill: cfg.fill, edge: cfg.edge,
+        w: BRICK_W, h: BRICK_H, pts: cfg.pts, icon: cfg.icon, fill: cfg.fill, edge: cfg.edge,
       });
     }
   }
@@ -310,13 +320,15 @@ function draw() {
     ctx.restore();
   });
   ctx.globalAlpha = 1;
-  // 砖块:彩色圆角 + 主题 emoji
+  // 砖块:彩色圆角 + 道具图(鱼干 / 饼干 / 星星);图没加载到就写原来的 emoji
   bricks.forEach(b => {
     ctx.fillStyle = b.fill;
     ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 7); ctx.fill();
     ctx.strokeStyle = b.edge; ctx.lineWidth = 2; ctx.stroke();
-    ctx.font = "13px serif";
-    ctx.fillText(b.emoji, b.x + b.w / 2, b.y + b.h / 2 + 1);
+    if (!ArtSlots.draw(ctx, "breakout", b.icon, b.x + b.w / 2, b.y + b.h / 2, 18)) {
+      ctx.font = "13px serif";
+      ctx.fillText(b.icon === "fish" ? "🐟" : b.icon === "star" ? "⭐" : "💗", b.x + b.w / 2, b.y + b.h / 2 + 1);
+    }
   });
   drawPaddle();
   drawBall();
@@ -329,9 +341,10 @@ function draw() {
   ctx.restore();
 }
 
-// 猫爪板:粉色圆角 + 肉垫
+// 猫爪板:有猫爪精灵用精灵(比碰撞盒大一圈,视觉更饱满),没图画粉色圆角 + 肉垫
 function drawPaddle() {
   const x = paddle.x, y = PADDLE_Y, w = paddle.w, h = PADDLE_H;
+  if (ArtSlots.draw(ctx, "breakout", "paddle", x + w / 2, y + h / 2 - 1, 58)) return;
   const g = ctx.createLinearGradient(x, y, x, y + h);
   g.addColorStop(0, "#ff9ec4"); g.addColorStop(1, "#ff6b9d");
   ctx.fillStyle = g;
@@ -345,10 +358,11 @@ function drawPaddle() {
   ctx.beginPath(); ctx.arc(x + w * 0.75, y + h / 2, 2.4, 0, 7); ctx.fill();
 }
 
-// 毛线球:粉色渐变球 + 弧线纹路 + 线头
+// 毛线球:有精灵用精灵(复用高尔夫的毛线球,跟着滚动旋转),没图画粉色渐变球 + 弧线纹路
 function drawBall() {
   ctx.save();
   ctx.translate(ball.x, ball.y);
+  if (ArtSlots.draw(ctx, "breakout", "ball", 0, 0, BALL_R * 2.9, ball.rot)) { ctx.restore(); return; }
   ctx.rotate(ball.rot);
   const g = ctx.createRadialGradient(-2, -2, 1, 0, 0, BALL_R + 1);
   g.addColorStop(0, "#ffc9dc"); g.addColorStop(1, "#ff6b9d");

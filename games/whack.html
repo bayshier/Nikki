@@ -33,12 +33,13 @@
     box-shadow: 0 3px 0 -1px #f3b7cc;
   }
 
-  /* 3×3 草地洞穴 */
+  /* 3×3 草地洞穴。草地是 AI 贴图(assets/xhs/whack/grass.jpg,平铺),没图退回绿色渐变;
+     洞口压一张「土圈」精灵(assets/art/whack/hole.png),猫从土圈里钻出来 */
   .field {
     display: grid; grid-template-columns: repeat(3, 1fr);
     gap: 16px;
     width: 100%; max-width: 440px;
-    background: linear-gradient(180deg, #c6ec8e, #9fd968);
+    background: #9fd968 url("../assets/xhs/whack/grass.jpg") repeat center / 150px auto;
     border-radius: 24px;
     padding: 20px;
     border: 4px solid rgba(255,255,255,0.8);
@@ -52,6 +53,12 @@
     box-shadow: inset 0 6px 12px rgba(0,0,0,0.45);
     overflow: hidden;
     cursor: pointer;
+  }
+  /* 土圈精灵铺满整个洞(圆外的透明角被圆形裁掉):它自带深色洞口和土圈,画在猫的上面一层,
+     猫从下面升上来时只有洞口那一块露出来,看着就是"从土圈里钻出来" */
+  .hole::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: url("../assets/art/whack/hole.png") center / 100% 100% no-repeat;
   }
   /* 冒头的角色:从洞里升起 */
   .mole {

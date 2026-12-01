@@ -34,6 +34,8 @@
     border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff;
     border-radius: 999px; padding: 6px 14px; font-size: 12px; cursor: pointer; font-family: inherit;
   }
+  /* 尊重系统「减少动态效果」:全站统一规则,见 AGENTS.md 页面规范 */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
 </style>
 </head>
 <body>

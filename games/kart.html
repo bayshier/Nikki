@@ -33,6 +33,11 @@
     border-radius: 18px; box-shadow: 0 8px 24px rgba(255, 107, 157, .35);
     background: #b48ae0; touch-action: none;
   }
+  /* 竖屏手机:画布撑满剩下的高度,而不是一条 16:9 的窄带(下面 70% 空着) */
+  @media (max-width: 640px) and (orientation: portrait) {
+    #cv { aspect-ratio: auto; height: calc(100dvh - 148px); min-height: 320px; }
+    header p { display: none; }
+  }
   #hud {
     position: absolute; top: 10px; left: 14px; right: 14px;
     display: flex; justify-content: space-between; gap: 8px;
@@ -84,7 +89,22 @@
   }
   #overlay button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d94f83; }
   .home { margin-top: 8px; font-size: 13px; }
+  .home a { display: inline-block; padding: 6px 14px; min-height: 24px; line-height: 1.5; background: rgba(255,255,255,0.65); border-radius: 999px; } /* 点击区撑到 ≥24px 高 */
   a { color: var(--hk-deep); font-weight: 700; text-decoration: none; }
+  /* 尊重系统「减少动态效果」:全站统一规则,见 AGENTS.md 页面规范 */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
+
+  /* 开局面板:实心纸卡 + 深色字(原来是半透明深底 + 白字压在 HUD 上,手机上糊成一团) */
+  #overlay { background: rgba(44, 24, 38, .42); color: #3b2a33; }
+  #overlay .ovcard {
+    background: #fffaf2; color: #3b2a33; border-radius: 22px; padding: 18px 18px 16px;
+    width: 100%; max-width: 340px; text-align: center; box-shadow: 0 12px 32px rgba(60, 20, 40, .28);
+    border: 2px solid #fff;
+  }
+  #overlay .ovcard h2 { font-size: 24px; margin: 0 0 8px; color: var(--hk-deep, #c2185b); text-shadow: none; }
+  #overlay .ovcard p { font-size: 14px; line-height: 1.8; margin: 0 0 14px; color: #5a4650; }
+  #overlay .ovcard button { margin: 0; line-height: 1.5; }
+  #overlay .ovcard small { display: block; margin-top: 10px; font-size: 12px; color: var(--hk-muted, #8f5267); line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -114,18 +134,20 @@
     </div>
   </div>
   <div id="overlay">
+    <div class="ovcard">
     <h2>🏎️ 八猫卡丁车</h2>
     <p>八只猫同场竞技,三圈定冠军!<br>
        ⬆️/W 油 · ⬅️➡️ 转向 · ⬇️ 刹 · <b>Shift 漂移蓄力</b>(蓝→橙→红三段加速)<br>
        空格/<b>E 用道具</b>:🚀「猫能飞」火箭腾空 3 秒 · 🍌香蕉×3 · 💨尾气×3<br>
        道具盒 🎁 谁捡谁有,电脑猫也会中招打转~</p>
     <button id="btn-start">🏁 出发!</button>
+    </div>
   </div>
 </div>
 <div class="home"><a href="../index.html">🏠 回游戏合集</a></div>
 
 <script src="../shared/common.js"></script>
-<link rel="stylesheet" href="../shared/fonts.css">      /* Fredoka / Nunito 自托管(原来 CSS 里写了却从没加载过) */
+<link rel="stylesheet" href="../shared/fonts.css"><!-- Fredoka / Nunito 自托管 -->
 <script type="importmap">
 { "imports": { "three": "../vendor/three/three.module.min.js" } }
 </script>
@@ -209,6 +231,17 @@ scene.background.colorSpace = THREE.SRGBColorSpace;
 scene.fog = new THREE.Fog(0xe8c8ec, 90, 260);
 const camera = new THREE.PerspectiveCamera(56, 16 / 9, 0.5, 500);
 scene.add(camera);
+/* 画布尺寸:以前从没调过 setSize,渲染缓冲一直是 canvas 默认的 300×150 被 CSS 拉伸(糊),
+   相机宽高比也写死 16/9。现在跟随画布实际尺寸,窗口变化时重算 */
+function fitCanvas() {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+fitCanvas();
+window.addEventListener("resize", fitCanvas);
 scene.add(new THREE.HemisphereLight(0xffe9f3, 0x7fb8d0, 1.0));
 const sun = new THREE.DirectionalLight(0xffd9a8, 1.5);
 sun.position.set(60, 80, -40);
@@ -679,10 +712,10 @@ function finishRacer(r) {
     if (place < old) Nikki.jset("nikki_kart_best", place);
     sfx.win();
     const ov = document.getElementById("overlay");
-    ov.innerHTML = `<h2>${place === 1 ? "🏆 冠军猫!" : place <= 3 ? "🥈🥉 上领奖台!" : "🏁 完赛!"}</h2>
+    ov.innerHTML = `<div class="ovcard"><h2>${place === 1 ? "🏆 冠军猫!" : place <= 3 ? "🥈🥉 上领奖台!" : "🏁 完赛!"}</h2>
       <p>${r.cat.name} 获得 <b>第 ${place} 名</b> · 全场 ${G.finished.length}/8<br>
       结算:<b>+${coins}</b> 金币${gain ? ` · 每日挑战完成 +${gain}!` : ""}</p>
-      <button onclick="location.reload()">🔁 再跑一场</button>`;
+      <button onclick="location.reload()">🔁 再跑一场</button></div>`;
     ov.style.display = "flex";
   }
 }

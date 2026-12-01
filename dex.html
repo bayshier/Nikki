@@ -61,6 +61,8 @@
   .cat-card.locked .how { color: #7d6a73; }      /* 未解锁的说明也要读得清:原来 3.79:1 */
   .cat-card.fresh { animation: freshPop 0.5s cubic-bezier(.34,1.56,.64,1); border-color: var(--hk-yellow); }
   @keyframes freshPop { 40% { transform: scale(1.1) rotate(3deg); } }
+  /* 尊重系统「减少动态效果」:全站统一规则,见 AGENTS.md 页面规范 */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
 </style>
 <link rel="stylesheet" href="shared/sketch.css">
 </head>

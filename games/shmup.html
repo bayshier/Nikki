@@ -47,7 +47,23 @@
   }
   #overlay button:active { transform: translateY(3px); box-shadow: 0 1px 0 #d94f83; }
   .home { margin-top: 10px; font-size: 13px; }
+  .home a { display: inline-block; padding: 6px 14px; min-height: 24px; line-height: 1.5; background: rgba(255,255,255,0.65); border-radius: 999px; } /* 点击区撑到 ≥24px 高 */
   a { color: var(--hk-deep); font-weight: 700; text-decoration: none; }
+  /* 尊重系统「减少动态效果」:全站统一规则,见 AGENTS.md 页面规范 */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
+
+  /* 开局面板:实心纸卡 + 深色字(原来是半透明深底 + 白字压在 HUD 上,手机上糊成一团) */
+  #overlay { background: rgba(44, 24, 38, .42); color: #3b2a33; }
+  #overlay .ovcard {
+    background: #fffaf2; color: #3b2a33; border-radius: 22px; padding: 18px 18px 16px;
+    width: 100%; max-width: 340px; text-align: center; box-shadow: 0 12px 32px rgba(60, 20, 40, .28);
+    border: 2px solid #fff;
+  }
+  #overlay .ovcard h2 { font-size: 24px; margin: 0 0 8px; color: var(--hk-deep, #c2185b); text-shadow: none; }
+  #overlay .ovcard p { font-size: 14px; line-height: 1.8; margin: 0 0 14px; color: #5a4650; }
+  #overlay .ovcard button { margin: 0; line-height: 1.5; }
+  #overlay .ovcard small { display: block; margin-top: 10px; font-size: 12px; color: var(--hk-muted, #8f5267); line-height: 1.6; }
+  #overlay .ovcard .hero { display: block; margin: 0 auto 6px; filter: drop-shadow(0 6px 8px rgba(60, 20, 40, .25)); }
 </style>
 </head>
 <body>
@@ -59,6 +75,8 @@
 <div id="stage">
   <canvas id="cv" width="420" height="640"></canvas>
   <div id="overlay">
+    <div class="ovcard">
+    <img class="hero" src="../assets/art/shmup/plane.png" alt="" width="96" height="96">
     <h2>✈️ 猫猫弹幕</h2>
     <p>🐭 机器人老鼠空军杀来了!<br>
        猫猫开着纸飞机自动开火,你只管<b>走位</b><br>
@@ -66,12 +84,13 @@
        每 4 波出现 <b>Boss 轰炸母舰</b> 💣,小心弹幕!<br>
        <small>方向键 / WASD / 手指拖动皆可</small></p>
     <button id="btn-start">🛫 起飞!</button>
+    </div>
   </div>
 </div>
 <div class="home"><a href="../index.html">🏠 回游戏合集</a></div>
 
 <script src="../shared/common.js"></script>
-<link rel="stylesheet" href="../shared/fonts.css">      /* Fredoka / Nunito 自托管(原来 CSS 里写了却从没加载过) */
+<link rel="stylesheet" href="../shared/fonts.css"><!-- Fredoka / Nunito 自托管 -->
 <script src="../shared/art-slots.js"></script>
 <script src="../shared/art-music.js"></script>
 <script src="../shared/bgm.js"></script>
@@ -390,9 +409,9 @@ function doOver() {
   const old = Nikki.jget("nikki_shmup_best", 0);
   if (G.score > old) Nikki.jset("nikki_shmup_best", G.score);
   const ov = document.getElementById("overlay");
-  ov.innerHTML = `<h2>💥 飞机坠毁了…</h2>
+  ov.innerHTML = `<div class="ovcard"><h2>💥 飞机坠毁了…</h2>
     <p>得分 <b>${G.score}</b> · 撑到第 <b>${G.wave}</b> 波<br>结算:<b>+${coins}</b> 金币${gain ? ` · 每日挑战完成 +${gain}!` : ""}</p>
-    <button onclick="location.reload()">🔁 再飞一次</button>`;
+    <button onclick="location.reload()">🔁 再飞一次</button></div>`;
   ov.style.display = "flex";
 }
 

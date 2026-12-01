@@ -73,6 +73,15 @@ SLOTS = [
      "sitting on it, nose pointing straight up, top-down view"),
     ("assets/art/golf/ball.png", 128, 128,
      "a round ball of white knitting yarn wrapped with pink thread stripes"),
+    # 2026-12-01 合集对齐小红书基准线新增:打地鼠的「洞」(俯视,压在草地贴图上)、
+    # 打砖块的猫爪拍(横放,朝上);两张背景贴图在 XHS 清单里(那是全图,不是抠图)
+    ("assets/art/whack/hole.png", 256, 256,
+     "a round dark brown dirt hole seen from directly above with a ring of piled soil around the rim, "
+     "cartoon style for a whack-a-mole game board, empty hole, centered, bold outline"),
+    ("assets/art/breakout/paddle.png", 256, 128,
+     "a very wide flat pink cat paw lying horizontally, seen from above, four round toe beans in a row along the top edge "
+     "and one big bean below, like a soft mitten shape, no handle, no arm, extremely wide and short silhouette, "
+     "cartoon sticker style, bold outline"),
     # 守塔的三座炮塔(画在底座圆盘上方,正面)
     ("assets/art/td/tower-orange.png", 256, 256,
      "a cute orange tabby cat peeking out of a small wooden cannon that shoots oranges, compact round turret, front view"),
@@ -186,6 +195,15 @@ XHS = [
      "light oak butcher block wood countertop made of horizontal planks, warm honey color, subtle wood grain"),
     ("butter-pan", "tiles", "tex", 512, 512, None,
      "glossy white ceramic subway tile wall, light gray grout lines, subtle soft reflections"),
+    # 2026-12-01 起这个清单也承接合集内部的全图贴图(不抠图、按规格裁切),不只是小红书三款:
+    # 飞飞猫的天空背景(竖屏)、打地鼠的草地。对应的抠图精灵在 SLOTS 里
+    ("flappy", "sky", "tex", 720, 1280, "720x1280",
+     "pastel cartoon sky background for a cute mobile game, soft gradient from light blue at the top "
+     "to pink at the bottom, a few fluffy rounded clouds, far below tiny rolling hills and a cozy little "
+     "cat town with round houses, no characters, no text, vertical portrait, flat sticker illustration style"),
+    ("whack", "grass", "tex", 512, 512, None,
+     "seamless top-down cartoon lawn texture, fresh green grass with tiny daisies and clover, "
+     "soft hand-drawn sticker style, even lighting, no objects, no text, tileable"),
 ]
 
 

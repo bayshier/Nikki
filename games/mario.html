@@ -114,7 +114,7 @@
     </div>
   </div>
 
-<script src="../../shared/common.js"></script>
+<script src="../shared/common.js"></script>
 <script>
 // ============================================================
 // 🐱🍄 猫猫马里奥 v5 · 引擎重写版
@@ -1512,38 +1512,40 @@ function drawBRHUD() {
 }
 
 // ---------- 标题菜单(双模式按钮) ----------
+// 画布是 960×540 逻辑尺寸,手机上整张缩到 ~360 宽(约 1/2.7):画布里的字要按"缩完还 ≥12px"来定,
+// 原来的 13px 副标题在手机上只有 5px。颜色也换成 --hk-deep/--hk-muted(#ff6b9d 对白底只有 2.68:1)
 const MENU_BTNS = [
-  { x: W / 2 - 240, y: 296, w: 230, h: 60, label: "🎮 经典闯关", sub: "3 大关 · 3 条命 · 每关 300 秒", mode: "classic" },
-  { x: W / 2 + 10, y: 296, w: 230, h: 60, label: "🏆 大逃杀", sub: "16 猫竞速 · 一击淘汰", mode: "br" },
+  { x: W / 2 - 250, y: 290, w: 240, h: 84, label: "🎮 经典闯关", sub: "3 大关 · 3 条命 · 每关 300 秒", mode: "classic" },
+  { x: W / 2 + 10, y: 290, w: 240, h: 84, label: "🏆 大逃杀", sub: "16 猫竞速 · 一击淘汰", mode: "br" },
 ];
 function drawMenu() {
   ctx.fillStyle = "rgba(255,214,232,0.88)";
   ctx.fillRect(0, 0, W, H);
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillStyle = "#ff6b9d";
-  ctx.font = "800 62px Fredoka, Nunito, sans-serif";
+  ctx.fillStyle = "#c2185b";
+  ctx.font = "800 84px Fredoka, Nunito, sans-serif";
   ctx.strokeStyle = "#fff"; ctx.lineWidth = 10;
   const bob = Math.sin(Date.now() / 500) * 4;
-  ctx.strokeText("🐱🍄 猫猫马里奥", W / 2, 160 + bob);
-  ctx.fillText("🐱🍄 猫猫马里奥", W / 2, 160 + bob);
-  ctx.font = "700 20px Nunito, sans-serif";
-  ctx.fillStyle = "#8b4a5e";
-  ctx.fillText("长按跳跃跳更高 · Shift 加速跑 · 顶❓砖块有惊喜 · 当心食人花🌺", W / 2, 225);
+  ctx.strokeText("🐱🍄 猫猫马里奥", W / 2, 150 + bob);
+  ctx.fillText("🐱🍄 猫猫马里奥", W / 2, 150 + bob);
+  ctx.font = "700 26px Nunito, sans-serif";
+  ctx.fillStyle = "#8f5267";
+  ctx.fillText("长按跳跃跳更高 · Shift 加速跑 · 顶❓砖块有惊喜 · 当心食人花🌺", W / 2, 220);
   MENU_BTNS.forEach(b => {
     const hov = b.mode === "br";
-    ctx.fillStyle = hov ? "#ff6b9d" : "#fff";
+    ctx.fillStyle = hov ? "#c2185b" : "#fff";
     ctx.strokeStyle = "#ff9ec4"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 18); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = hov ? "#fff" : "#ff6b9d";
-    ctx.font = "800 22px Nunito, sans-serif";
-    ctx.fillText(b.label, b.x + b.w / 2, b.y + 23);
-    ctx.font = "700 13px Nunito, sans-serif";
-    ctx.fillStyle = hov ? "rgba(255,255,255,0.9)" : "#c98ba0";
-    ctx.fillText(b.sub, b.x + b.w / 2, b.y + 45);
+    ctx.fillStyle = hov ? "#fff" : "#c2185b";
+    ctx.font = "800 34px Nunito, sans-serif";
+    ctx.fillText(b.label, b.x + b.w / 2, b.y + 27);
+    ctx.font = "700 20px Nunito, sans-serif";
+    ctx.fillStyle = hov ? "rgba(255,255,255,0.95)" : "#8f5267";
+    ctx.fillText(b.sub, b.x + b.w / 2, b.y + 62);
   });
-  ctx.font = "700 15px Nunito, sans-serif";
-  ctx.fillStyle = "#c98ba0";
-  ctx.fillText(`按任意键 = 经典模式 · 按 2 = 大逃杀 · 最高分:${best} · 💰 金币全场通用`, W / 2, 400);
+  ctx.font = "700 22px Nunito, sans-serif";
+  ctx.fillStyle = "#8f5267";
+  ctx.fillText(`按任意键 = 经典模式 · 按 2 = 大逃杀 · 最高分:${best} · 💰 金币全场通用`, W / 2, 440);
 }
 // 点击画面:菜单态命中模式按钮就开局
 cv.addEventListener("pointerdown", e => {

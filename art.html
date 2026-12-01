@@ -78,6 +78,8 @@
   #gal-hint {
     position: absolute; bottom: 20px; right: 16px; font-size: 11px; color: #8a7ab0; pointer-events: none;
   }
+  /* 尊重系统「减少动态效果」:全站统一规则,见 AGENTS.md 页面规范 */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }
 </style>
 </head>
 <body>

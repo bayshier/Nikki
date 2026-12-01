@@ -91,7 +91,7 @@
   </div>
 
 <script src="../shared/common.js"></script>
-<link rel="stylesheet" href="../shared/fonts.css">      /* Fredoka / Nunito 自托管(原来 CSS 里写了却从没加载过) */
+<link rel="stylesheet" href="../shared/fonts.css"><!-- Fredoka / Nunito 自托管 -->
 <script src="../shared/art-slots.js"></script>
 <script>
 // ===== 飞飞猫(Flappy)=====
@@ -174,16 +174,29 @@ function update() {
 /* 美术槽位:assets/art/flappy/cat.png 存在就用它,没图走下面代码画的圆脸猫 */
 ArtSlots.define("flappy", { cat: { file: "../assets/art/flappy/cat.png", size: [256, 256] } });
 
+// 天空背景:assets/xhs/flappy/sky.jpg(竖幅 720×1280,蓝→粉渐变,底部是猫咪小镇)。
+// 图片是全图不是抠图,所以不走 ArtSlots;没加载到就退回下面的代码渐变。提示词见 tools/artgen.py 的 XHS 清单
+const skyImg = new Image();
+let skyReady = false;
+skyImg.onload = () => { skyReady = true; };
+skyImg.src = "../assets/xhs/flappy/sky.jpg";
+
 function draw() {
   const [shx, shy] = Nikki.Feel.offset(9, 7);      // 屏震:平移整个画面,背景多画一圈
   ctx.save(); ctx.translate(shx, shy);
-  // 天空
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#a8e0ff"); sky.addColorStop(0.6, "#ffe8f2"); sky.addColorStop(1, "#ffd9ea");
-  ctx.fillStyle = sky; ctx.fillRect(-14, -14, W + 28, H + 28);
-  // 云朵
+  // 天空:有图用图(等比放大到盖满画布、底边对齐地面,小镇正好压在地平线上);没图用渐变
+  if (skyReady) {
+    const bw = W + 28, k = Math.max(bw / skyImg.width, (H + 28) / skyImg.height);
+    const iw = skyImg.width * k, ih = skyImg.height * k;
+    ctx.drawImage(skyImg, (W - iw) / 2, H + 14 - ih, iw, ih);
+  } else {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#a8e0ff"); sky.addColorStop(0.6, "#ffe8f2"); sky.addColorStop(1, "#ffd9ea");
+    ctx.fillStyle = sky; ctx.fillRect(-14, -14, W + 28, H + 28);
+  }
+  // 云朵(图里已经有云,这里再飘几朵增加层次)
   clouds.forEach(c => {
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.beginPath();
     ctx.arc(c.x, c.y, 18 * c.s, 0, 7);
     ctx.arc(c.x + 20 * c.s, c.y - 8 * c.s, 14 * c.s, 0, 7);
