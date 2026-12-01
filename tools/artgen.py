@@ -125,6 +125,13 @@ COVERS = {
                  "with a checklist"),
     "dex":      ("#c9b6e4", "an open picture book with a cute cat face on the right page and a pink "
                  "paw print on the left page, with a yellow bookmark ribbon"),
+    # 2026-12-01 并入的三款独立小游戏
+    "butter-pan": ("#f7e38a", "a golden slab of butter melting and spreading inside a shiny gray frying pan, "
+                 "tilted view from above, glossy drips and a wooden spatula"),
+    "pig-wash":  ("#bcd8f0", "a chubby pink pig covered in brown mud splashes being sprayed by a bright "
+                 "orange water gun, soap bubbles and sparkles all around"),
+    "slipper-battle": ("#cfe6c0", "a big fluffy pink slipper swinging down to smack a startled little "
+                 "brown cockroach, comic impact burst and motion lines"),
 }
 
 
