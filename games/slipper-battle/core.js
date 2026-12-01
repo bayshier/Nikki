@@ -998,10 +998,16 @@
 
   function bigTitle() {
     var W = G.W;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#9fe8d8';                    // SLIPPER CLUB 副标
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // SLIPPER CLUB 副标:垫深色药丸底。竖屏时它压在厨房吊柜(深色)上还看得见,
+    // 横屏时背景裁切后这一行落在浅色瓷砖上,浅字直接消失
     ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('S L I P P E R   C L U B', W / 2, TOP + 96);
+    var tag = 'S L I P P E R   C L U B', tw = ctx.measureText(tag).width, ty = TOP + 92;
+    ctx.fillStyle = 'rgba(10,46,44,0.78)';
+    rr(W / 2 - tw / 2 - 12, ty - 12, tw + 24, 24, 12); ctx.fill();
+    ctx.fillStyle = '#9fe8d8';
+    ctx.fillText(tag, W / 2, ty + 1);
+    ctx.textBaseline = 'alphabetic';
     ctx.font = 'bold 64px sans-serif';           // 主标题:黄字描边
     ctx.lineWidth = 8; ctx.strokeStyle = '#0a2e2c'; ctx.lineJoin = 'round';
     ctx.strokeText('拖鞋大作战', W / 2, TOP + 164);
@@ -1054,8 +1060,10 @@
     ctx.fillStyle = '#f0c532'; rr(x1, by, bwd, bh, 14); ctx.fill();
     ctx.fillStyle = '#1c2b28'; ctx.font = 'bold 19px sans-serif';
     ctx.fillText('▶ 开始游戏', x1 + bwd / 2, by + bh / 2 + 1);
-    ctx.strokeStyle = '#7fe3c4'; ctx.lineWidth = 2.5; rr(x2, by, bwd, bh, 14); ctx.stroke();
-    ctx.fillStyle = '#9fe8d8';
+    // 升级按钮:深青实底 + 薄荷字。以前是透明底浅字,横屏时落在浅色瓷砖上看不见
+    ctx.fillStyle = '#1f6f60'; rr(x2, by, bwd, bh, 14); ctx.fill();
+    ctx.strokeStyle = '#9fe8d8'; ctx.lineWidth = 2; rr(x2, by, bwd, bh, 14); ctx.stroke();
+    ctx.fillStyle = '#d8fff2';
     ctx.fillText('升级拖鞋 Lv.' + (state.slipperLv + 1), x2 + bwd / 2, by + bh / 2 + 1);
     // 已解锁关卡
     ctx.font = '13px sans-serif';
@@ -1065,8 +1073,9 @@
       var paid = G.platform && G.platform.canNavigatePaid && G.platform.canNavigatePaid() === 'supported';
       if (paid) { ctx.fillStyle = 'rgba(240,197,50,0.92)'; rr(W * 0.1, barY2, W * 0.8, 40, 10); ctx.fill(); }
       else { ctx.fillStyle = 'rgba(240,197,50,0.14)'; rr(W * 0.1, barY2, W * 0.8, 40, 10); ctx.fill(); }
-      ctx.strokeStyle = '#f0c532'; ctx.lineWidth = 1.5; rr(W * 0.1, barY2, W * 0.8, 40, 10); ctx.stroke();
-      ctx.fillStyle = paid ? '#1c2b28' : '#f0c532';
+      // 没配付费 appId 时只是个"敬请期待"的描边条:黄字压在浅色地面上看不见,改深金
+      ctx.strokeStyle = paid ? '#f0c532' : '#b8921a'; ctx.lineWidth = 1.5; rr(W * 0.1, barY2, W * 0.8, 40, 10); ctx.stroke();
+      ctx.fillStyle = paid ? '#1c2b28' : '#8a6a10';
       ctx.font = 'bold 14px sans-serif';
       ctx.fillText('★ 解锁完整版 · 全关卡 + 无限复活', W / 2, barY2 + 20);
       state.btns.menu.push({ id: 'paid', x: W * 0.1, y: barY2, w: W * 0.8, h: 40 });
