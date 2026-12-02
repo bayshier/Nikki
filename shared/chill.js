@@ -22,6 +22,9 @@ const Chill = (() => {
     window.addEventListener('resize', () => { const w0 = st.W, h0 = st.H; resize(); if (st.W === w0 && st.H === h0) return; });
     st.resize = resize;
     resize(); requestAnimationFrame(resize);                 // 先量一次,布局稳定后再量一次(字体加载会改高度)
+    // 后台标签 rAF 不跑、字体晚到、软体引擎把画布包进容器 —— 这些都会改尺寸,再盯两处
+    window.addEventListener('load', resize);
+    if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(document.body);
     return st;
   }
   /* 图片:成功就返回 Image;失败(文件缺)就画一个椭圆 blob 当主体,游戏照样能玩 */

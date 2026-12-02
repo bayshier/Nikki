@@ -28,9 +28,13 @@
   </div>
 </div>
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* 开门被狗扑 —— 复刻自けいゲームズ的「犬に全力で歓迎される」
    两个阶段:门关着(点门铃 → 开门 → 狗从门里冲出来放大扑到面前)→ 摸狗(软体引擎,毛金色)
    兴奋度满 → 舔屏幕:画布最上层生成几坨口水,手指擦掉;超过 6 坨没擦 = 被舔了一脸 */

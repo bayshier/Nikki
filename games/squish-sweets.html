@@ -28,9 +28,13 @@
   </div>
 </div>
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* 撕软糖 —— 复刻自ぽかぽかゲーム的「むにむにスクイーズちぎり」
    引擎的 onTear:边界被拽长超过 tearAt 就触发;每撕一块主体缩小 12%,掉一块带物理的小碎块 */
 (async () => {

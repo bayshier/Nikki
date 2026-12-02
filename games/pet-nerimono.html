@@ -28,9 +28,13 @@
   </div>
 </div>
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* 撸鱼糕 —— 复刻自トドネロ的「ねりものを撫でるページ」(黄油锅锅也是他的作品)
    参数:刚度低、阻尼大 = 凹下去以后慢慢才回来(粘弹性);没有毛,阴影重一点显得"湿润" */
 (async () => {

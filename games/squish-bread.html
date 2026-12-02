@@ -28,9 +28,13 @@
   </div>
 </div>
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* 捏捏面包 —— 复刻自ぽかぽかゲーム的「むにむにスクイーズパン」
    和撸毛系不同:重点是"按出大坑"和"拽长",每次凹到一定深度算一次"捏" */
 (async () => {

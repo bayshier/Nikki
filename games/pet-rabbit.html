@@ -28,9 +28,13 @@
   </div>
 </div>
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* 撸垂耳兔 —— 复刻自じゅにあGames 的「たれ耳うさぎを撫でて!」
    参数:刚度最低、阻尼最小 = 一碰就晃半天;毛白色、长而稀(绒毛感) */
 (async () => {

@@ -28,9 +28,13 @@
 </div>
 
 <script src="../shared/common.js"></script>
-<script src="../shared/squish.js"></script>
 <script src="../shared/chill.js"></script>
-<script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.min.js" } }
+</script>
+<script type="module">
+// 软体引擎是 ES 模块(依赖 vendor 的 three 做 GPU 网格变形);Chill / Nikki 仍是普通脚本的全局
+import { Squish } from '../shared/squish.js';
 /* ============================================================
    撸猫模拟器 —— 复刻自 zubu 的「猫撫でシミュレーター」(pet-the-cat.pages.dev)
    核心手感全部在 shared/squish.js:抠图轮廓 → 弹簧软体 → 手指按哪里哪里凹。

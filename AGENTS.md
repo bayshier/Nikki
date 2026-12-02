@@ -47,6 +47,16 @@
 
 ## 「解压撸撸」系列(12 款,复刻 X 上的触感游戏合集)
 
+- **引擎 v3 是真正的软体**(`shared/squish.js`,ES 模块):图片铺在质点网格上(格子 ~22px),结构 / 剪切 / 弯曲弹簧 +
+  每格保面积(压力),手指是有半径的指腹(按 = 把质点吸向指腹中心,拖 = 注入手速),毛发发根跟着网格、发梢有惯性,
+  three.js 按变形后的网格贴图。v2 只让轮廓变形、图片内部是刚性的,用户说"不是单纯把图片凹陷",所以整个重写了。
+- 用 v3 的页面要:`<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>` +
+  `<script type="module">import { Squish } from '../shared/squish.js'`;`Chill` / `Nikki` 仍是普通脚本。
+  引擎会把 2D 画布包进 `.squish-stack`,上面叠一层透明的 WebGL 画布;截图要用整页截图,`toDataURL` 抓不到主体。
+- 游戏传的 `k` / `d` 还是老语义(基准 140 / 9),引擎内部换算成倍率;保面积的静止面积是**半格**(更新时算的是三角形面积),
+  写成整格会让每个格子都以压扁了一半 → 静止也炸。`deepest()` 在按着时报压扁量(实按 ≈ 0.3),松手 / 拽边缘时报负的拉伸量;
+  撕软糖的 tear 用含边缘点的拉伸,给游戏看的只用主体内的弹簧。
+
 - 入口:`games/pet-*.html`(撸猫 / 马 / 垂耳兔 / 鱼糕)、`games/squish-*.html`(面包 / 果冻 / 布丁 / 软糖)、
   `games/melon-soda.html`、`games/lizard-shed.html`、`games/dog-welcome.html`、`games/chikuwa-stuff.html`。主页分类 `chill`。
 - **共用引擎 `shared/squish.js`**:抠图 → 从中心沿 N 个方向采 alpha 轮廓 → 每个边界点一根弹簧。手指在主体里滑动 = 边界
