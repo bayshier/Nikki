@@ -90,6 +90,16 @@ def main():
     if not os.path.isdir(os.path.join(SRC, "js")):
         sys.exit(f"找不到 pelican-isle 源码:{SRC}(可用参数或环境变量 PELICAN_ISLE 指定)")
 
+    # 防回归保护:合集副本是 v2(赛璐璐渲染 style.js + Nikki 钱包/图鉴接入,见 ff44f9e),
+    # 上游仓库(GoodIdea/pelican-isle)还停在 v1。上游没跟上 v2 之前跑本脚本
+    # 会把合集版盖回旧版(2026-12-02 实际发生过,靠 git checkout 恢复)。
+    # 上游真正同步 v2 后(其 js/style.js 出现)再解除此闸。
+    if not os.path.exists(os.path.join(SRC, "js", "style.js")):
+        sys.exit(
+            "上游 pelican-isle 还是 v1(无 js/style.js),合集副本是 v2+合集接入层,\n"
+            "现在同步会把合集版盖回旧版。请先把上游更新到 v2 再跑本脚本。"
+        )
+
     # 自检:游戏实际 import 的插件必须在清单里(防止上游新增依赖后这里漏拷)
     imported = set()
     for name in sorted(os.listdir(os.path.join(SRC, "js"))):
