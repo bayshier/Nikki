@@ -40,7 +40,7 @@
   const ctx = C.ctx;
   // 液面起始 95%:杯口离液面只剩一点余量 —— 慢慢倾到 30° 不会洒,猛一倾(液面晃过头)就会洒,这才是"别洒了"的张力。
   // 以前起始 86%、最大倾角 26°,怎么倾都洒不出来,是个没有失败的死局
-  const G = { theta: 0, thetaV: 0, lag: 0, lagV: 0, level: 0.95, scoop: 1, t: 0, over: false, drops: [], bubbles: [], running: false };
+  const G = { theta: 0, thetaV: 0, lag: 0, lagV: 0, level: 0.95, scoop: 1, t: 0, over: false, drops: [], bubbles: [], drips: [], pops: [], running: false };
   let best = Chill.best('nikki_melon-soda_best', 0);
   Chill.$('best').textContent = best ? best + ' 秒' : '--';
   const geo = () => { const gh = Math.min(C.H * 0.56, 300), gw = gh * 0.62; return { gh, gw, px: C.W / 2, py: C.H * 0.82 }; };
@@ -80,10 +80,16 @@
       G.level = Math.max(0, G.level - amount * dt * 12);
       const side = Math.sign(edge) || 1;
       for (let i = 0; i < 2; i++) G.drops.push({ x: side * inner, y: -gh, vx: side * (60 + Math.random() * 80), vy: -60 - Math.random() * 80, r: 3 + Math.random() * 3 });
-      if (!update._spillT || update._spillT < G.t - 0.5) { Squish.Sfx.squish(0.5, 0.9); update._spillT = G.t; }
+      if (!update._spillT || update._spillT < G.t - 0.5) { Squish.Sfx.splash(); update._spillT = G.t; }
+      for (let i = 0; i < 2; i++) G.drips.push({ x: px + side * inner * Math.cos(G.theta) + side * 20, y: py - gh * 0.95, vx: side * 40, vy: 40, t: 0 });   // 沿杯壁流下来的汽水
     }
     G.scoop = Math.max(0, G.scoop - dt * 0.006);         // 自然融化很慢
+    if (G.scoop < 0.9 && Math.random() < dt * 1.2) G.drips.push({ x: (Math.random() - .5) * 30, y: -gh * 0.98, vx: (Math.random() - .5) * 10, vy: 30, t: 0, local: true });   // 冰激凌滴落的奶油
+    Squish.Sfx.setFizz(G.running && !G.over ? 0.25 + Math.abs(G.theta) * 0.6 + Math.abs(G.lagV) * 0.3 : 0);   // 气泡声随倾斜变大
+    if (G.running && !G.over && Math.floor(G.t) % 10 === 0 && Math.floor(G.t) !== update._lastPop && G.t > 0.5) { update._lastPop = Math.floor(G.t); G.pops.push({ x: px, y: py - gh - 90, t: 0, text: '+' + Math.floor(G.t) + ' 秒' }); }
     for (let i = G.drops.length - 1; i >= 0; i--) { const d = G.drops[i]; d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.y > 20) G.drops.splice(i, 1); }
+    for (let i = G.drips.length - 1; i >= 0; i--) { const d = G.drips[i]; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.t > 0.9) G.drips.splice(i, 1); }
+    for (let i = G.pops.length - 1; i >= 0; i--) { if ((G.pops[i].t += dt) > 1) G.pops.splice(i, 1); }
     // 气泡
     if (Math.random() < 0.5) G.bubbles.push({ x: (Math.random() - .5) * inner * 1.6, y: -gh * 0.1, r: 1 + Math.random() * 2.5, v: 30 + Math.random() * 40 });
     for (let i = G.bubbles.length - 1; i >= 0; i--) { const b = G.bubbles[i]; b.y -= b.v * dt; b.x += Math.sin(G.t * 6 + b.r * 9) * 8 * dt; if (b.y < ys + 4) G.bubbles.splice(i, 1); }
@@ -125,12 +131,22 @@
     ctx.restore();
     glassPath(); ctx.strokeStyle = 'rgba(120,150,140,0.9)'; ctx.lineWidth = 4; ctx.stroke();
     // 冰激凌(随杯倾斜)+ 樱桃
-    if (G.scoop > 0) { const r = 42 * (0.5 + G.scoop * 0.5); ctx.fillStyle = G.scoop > 0.6 ? '#fff8e8' : '#f6ffe0'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -gh - r * 0.3, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(r * 0.25, -gh - r * 0.9, r * 0.18, 0, 7); ctx.fill(); }
+    if (G.scoop > 0) {
+      const r = 42 * (0.5 + G.scoop * 0.5); ctx.fillStyle = G.scoop > 0.6 ? '#fff8e8' : '#f6ffe0'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -gh - r * 0.3, r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(r * 0.25, -gh - r * 0.9, r * 0.18, 0, 7); ctx.fill();
+      // 冰激凌的小脸:快化的时候皱眉
+      const worried = G.scoop < 0.6; ctx.fillStyle = '#5a3a2a'; ctx.beginPath(); ctx.arc(-r * 0.3, -gh - r * 0.4, r * 0.08, 0, 7); ctx.arc(r * 0.05, -gh - r * 0.4, r * 0.08, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#5a3a2a'; ctx.lineWidth = 2; ctx.beginPath(); if (worried) ctx.arc(-r * 0.12, -gh - r * 0.1, r * 0.15, 1.15 * Math.PI, 1.85 * Math.PI); else ctx.arc(-r * 0.12, -gh - r * 0.25, r * 0.15, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    }
+    // 沿杯壁的汽水 / 奶油滴(杯坐标)
+    ctx.fillStyle = 'rgba(200,255,230,0.8)'; for (const d of G.drips) { if (!d.local) continue; ctx.globalAlpha = 1 - d.t / 0.9; ctx.beginPath(); ctx.ellipse(d.x, d.y, 3, 5, 0, 0, 7); ctx.fill(); } ctx.globalAlpha = 1;
     // 吸管
     ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(gw * 0.18, -gh * 0.5); ctx.lineTo(gw * 0.3, -gh - 70); ctx.stroke();
     ctx.restore();
     // 洒出的水滴(世界坐标)
     ctx.save(); ctx.translate(px, py); ctx.fillStyle = '#3fd48a'; for (const d of G.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill(); } ctx.restore();
+    ctx.save(); ctx.fillStyle = 'rgba(120,240,180,0.85)'; for (const d of G.drips) { if (d.local) continue; ctx.globalAlpha = 1 - d.t / 0.9; ctx.beginPath(); ctx.ellipse(d.x, d.y, 3, 6, 0, 0, 7); ctx.fill(); } ctx.globalAlpha = 1; ctx.restore();
+    for (const q of G.pops) { ctx.fillStyle = `rgba(30,158,99,${1 - q.t})`; ctx.font = '800 22px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(q.text, q.x, q.y - q.t * 30); }
     if (!G.running) { ctx.fillStyle = 'rgba(30,158,99,0.85)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 左右拖动试试', C.W / 2, C.H * 0.3); }
   }
   Chill.play(update, draw);

@@ -37,22 +37,25 @@
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/sweets.png', g => { g.fillStyle = '#ffb3cf'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 92, 0, 7); g.fill(); g.stroke(); });
-  const candy = Squish.create(cv, img, { N: 72, k: 130, d: 6, push: 6, grab: 10, fur: null, shadow: 0.25, tearAt: 0.42 });
+  const candy = Squish.create(cv, img, { N: 72, k: 130, d: 6, grab: 10, fur: null, shadow: 0.25, tearAt: 0.42,
+    face: { eyes: [[0.43, 0.46], [0.57, 0.46]], mouth: [0.5, 0.53], size: 0.045, eyesAlways: true, color: '#7a2a4a', tongue: '#ff7aa8' } });   // 软糖的脸
   const baseScale = () => Math.min(C.W * 0.68 / img.width, C.H * 0.6 / img.height);
   let size = 1;                                             // 剩余大小(1 → 0.42 吃完)
   function place() { candy.place(C.W / 2, C.H * 0.56, baseScale() * size); }
   C.onResize = place; place();
 
-  let pieces = 0, crumbs = [], sprinkles = [], lastLen = 0;
+  let pieces = 0, crumbs = [], sprinkles = [], lastLen = 0, strands = [];   // strands:撕开时连着的糖丝
   const parts = Chill.particles();
   let best = Chill.best('nikki_squish-sweets_best', 0);
   Chill.$('best').textContent = best ? '最佳 ' + best : '0';
-  candy.onStroke = len => { lastLen += len; if (Math.random() < 0.03) Squish.Sfx.squish(0.2, 1.4); };
+  candy.onStroke = len => { lastLen += len; if (Math.random() < 0.03) Squish.Sfx.squish(0.2, 1.4); if (candy.deepest() < -0.18) candy.setFace('scared', 0.3); };   // 被拽得很长时瞪大眼(deepest 为负 = 拉伸)
   candy.onTear = () => {
     pieces++; size = Math.max(0.42, size * 0.88); place();
     Squish.Sfx.crackle(5); Squish.Sfx.squish(0.8, 0.9); Chill.shake(0.35); Chill.hitStop(3);
     // 撕下来的那块:从手指处飞出去,带重力和旋转
     const p = candy.pointer; crumbs.push({ x: p.x, y: p.y, vx: (Math.random() - .3) * 260, vy: -260 - Math.random() * 160, r: Math.random() * 6, vr: (Math.random() - .5) * 10, t: 0, s: 0.12 * baseScale() * size });
+    for (let i = 0; i < 4; i++) strands.push({ x0: C.W / 2 + (Math.random() - .5) * 60, y0: C.H * 0.56 + (Math.random() - .5) * 60, crumb: crumbs[crumbs.length - 1], t: 0 });
+    candy.setFace('scared', 1.2);
     for (let i = 0; i < 10; i++) sprinkles.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 300, vy: -120 - Math.random() * 200, t: 0, c: ['#ff4d88', '#ffd166', '#7ed6df', '#b388eb', '#8ce99a'][i % 5] });
     parts.add(p.x, p.y - 20, 'ちぎっ!', '#d63b7a');
     Chill.$('pieces').textContent = pieces + ' 块';
@@ -64,6 +67,7 @@
     candy.update(dt);
     for (let i = crumbs.length - 1; i >= 0; i--) { const c = crumbs[i]; c.t += dt; c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; if (c.t > 1.6) crumbs.splice(i, 1); }
     for (let i = sprinkles.length - 1; i >= 0; i--) { const s = sprinkles[i]; s.t += dt; s.vy += 900 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.t > 1.2) sprinkles.splice(i, 1); }
+    for (let i = strands.length - 1; i >= 0; i--) { if ((strands[i].t += dt) > 0.45) strands.splice(i, 1); }
     parts.update(dt);
     Chill.meter(Chill.$('meter'), (size - 0.42) / 0.58);
   }
@@ -76,6 +80,7 @@
     ctx.restore();
     candy.draw(ctx);
     ctx.save(); ctx.translate(ox, oy);
+    for (const st of strands) { const c = st.crumb; if (!c) continue; ctx.strokeStyle = `rgba(255,180,205,${0.9 * (1 - st.t / 0.45)})`; ctx.lineWidth = 4 * (1 - st.t / 0.45) + 1; ctx.beginPath(); ctx.moveTo(st.x0, st.y0); ctx.quadraticCurveTo((st.x0 + c.x) / 2, (st.y0 + c.y) / 2 + 20, c.x, c.y); ctx.stroke(); }
     for (const c of crumbs) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.drawImage(img, -img.width * c.s / 2, -img.height * c.s / 2, img.width * c.s, img.height * c.s); ctx.restore(); }
     for (const s of sprinkles) { ctx.fillStyle = s.c; ctx.fillRect(s.x - 3, s.y - 1.5, 6, 3); }
     parts.draw(ctx); ctx.restore();

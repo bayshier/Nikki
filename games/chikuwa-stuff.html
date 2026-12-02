@@ -38,7 +38,7 @@
   const C = Chill.canvas(cv, { reserve: 72 });
   const ctx = C.ctx;
   const img = await Chill.loadImage('../assets/art/pet/chikuwa.png', g => { g.fillStyle = '#d9923a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.roundRect(16, 96, 224, 64, 32); g.fill(); g.stroke(); g.fillStyle = '#fbe3c2'; g.beginPath(); g.ellipse(36, 128, 18, 24, 0, 0, 7); g.fill(); });
-  const G = { running: false, over: false, t: 30, score: 0, missed: 0, tubes: [], hold: null, pops: [] };
+  const G = { running: false, over: false, t: 30, score: 0, missed: 0, tubes: [], hold: null, pops: [], combo: 0, comboT: 0, comboText: null };
   let best = Chill.best('nikki_chikuwa-stuff_best', 0);
   Chill.$('best').textContent = best ? best + ' 根' : '--';
   const lanes = () => [C.H * 0.22, C.H * 0.4, C.H * 0.58];
@@ -62,7 +62,8 @@
       if (t.filled) continue;
       const y = lanes()[t.lane], openX = t.x - tubeW() / 2 + 20;              // 洞口在左端(图片切口那头)
       if (Math.hypot(h.x - openX, h.y - y) < tubeH() * 0.6) {
-        t.filled = true; G.score++; Squish.Sfx.pop(1.1); Chill.hitStop(2);
+        t.filled = true; t.fillT = 0; G.score++; G.combo++; G.comboT = 4; Squish.Sfx.pop(1.1 + Math.min(0.6, G.combo * 0.08)); Chill.hitStop(2);
+        if (G.combo >= 3) { G.comboText = { text: G.combo + ' 连塞!', t: 0 }; Squish.Sfx.crackle(3); }
         for (let i = 0; i < 6; i++) G.pops.push({ x: openX, y, vx: (Math.random() - .5) * 160, vy: -100 - Math.random() * 100, t: 0 });
         Chill.$('score').textContent = G.score + ' 根'; return;
       }
@@ -75,8 +76,10 @@
       G.t -= dt; if (G.t <= 0) { G.t = 0; finish(); }
       if (Math.random() < dt * 1.1) spawn();
     }
-    for (let i = G.tubes.length - 1; i >= 0; i--) { const t = G.tubes[i]; t.x -= t.v * dt; if (t.x < -tubeW()) { if (!t.filled && G.running) G.missed++; G.tubes.splice(i, 1); } }
+    for (let i = G.tubes.length - 1; i >= 0; i--) { const t = G.tubes[i]; t.x -= t.v * dt; if (t.filled) t.fillT = Math.min(1, (t.fillT || 0) + dt * 4); if (t.x < -tubeW()) { if (!t.filled && G.running) { G.missed++; G.combo = 0; } G.tubes.splice(i, 1); } }
     for (let i = G.pops.length - 1; i >= 0; i--) { const p = G.pops[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; if (p.t > 0.7) G.pops.splice(i, 1); }
+    G.comboT = Math.max(0, G.comboT - dt); if (G.comboT <= 0) G.combo = 0; if (G.comboText && (G.comboText.t += dt) > 1.2) G.comboText = null;
+    Squish.Sfx.setFizz(G.running && !G.over ? 0.12 : 0);                       // 传送带低低的嗡嗡声
     Chill.meter(Chill.$('meter'), G.t / 30);
   }
   function finish() {
@@ -102,7 +105,8 @@
       ctx.drawImage(img, t.x - w / 2, y - h / 2, w, h);
       const ox = t.x - w / 2 + w * 0.09;
       ctx.fillStyle = t.filled ? '#fffaf2' : 'rgba(70,35,10,0.55)'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(ox, y, w * 0.045, h * 0.32, 0, 0, 7); ctx.fill(); ctx.stroke();
+      const fk = t.filled ? 0.6 + 0.4 * Math.min(1, t.fillT || 0) + ((t.fillT || 0) < 1 ? Math.sin((t.fillT || 0) * 12) * 0.08 : 0) : 1;   // 塞进去的鱼浆弹一下
+      ctx.beginPath(); ctx.ellipse(ox, y, w * 0.045 * fk, h * 0.32 * fk, 0, 0, 7); ctx.fill(); ctx.stroke();
       if (t.filled) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(ox - w * 0.012, y - h * 0.1, w * 0.012, h * 0.06, 0, 0, 7); ctx.fill(); }
       else if (Math.sin(performance.now() / 250) > 0) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(ox, y, w * 0.07, h * 0.42, 0, 0, 7); ctx.stroke(); }
     }
@@ -113,6 +117,7 @@
     ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = 'rgba(160,150,140,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(b.x, b.y - 4, b.r, b.r * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.3, b.y - 10, b.r * 0.18, b.r * 0.08, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#b9651a'; ctx.font = '800 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('鱼浆', b.x, b.y + b.r * 0.6 + 16);
+    if (G.comboText) { ctx.fillStyle = `rgba(181,106,27,${1 - G.comboText.t / 1.2})`; ctx.font = '800 28px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(G.comboText.text, C.W / 2, C.H * 0.12 - G.comboText.t * 20); }
     // 手里的鱼浆块
     if (G.hold) { ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = 'rgba(160,150,140,0.7)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(G.hold.x, G.hold.y, G.hold.r, G.hold.r * 0.85, 0.3, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(G.hold.x - 6, G.hold.y - 8, 5, 3, 0, 0, 7); ctx.fill(); }
   }

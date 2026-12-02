@@ -34,18 +34,24 @@
 /* ============================================================
    撸猫模拟器 —— 复刻自 zubu 的「猫撫でシミュレーター」(pet-the-cat.pages.dev)
    核心手感全部在 shared/squish.js:抠图轮廓 → 弹簧软体 → 手指按哪里哪里凹。
-   这里只负责:猫的参数(毛、刚度)、满足度 / 呼噜 / 飘字、合集公共层。
+   这里负责:猫的参数(毛、刚度)、满足度 / 呼噜 / 飘字、打瞌睡、合集公共层。
    ============================================================ */
 (async () => {
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/cat.png');
   // 猫:毛多、偏软(刚度低一点回弹慢,像一坨毛球),轮廓上长一圈白毛
-  const cat = Squish.create(cv, img, { N: 72, k: 120, d: 8.5, push: 5, fur: { count: 120, len: 18, color: '#ffffff', width: 2.2 }, shadow: 0.18 });
-  function place() { const s = Math.min(C.W * 0.86 / img.width, C.H * 0.72 / img.height); cat.place(C.W / 2, C.H * 0.56, s); }
+  const cat = Squish.create(cv, img, { N: 72, k: 120, d: 8.5, fur: { count: 120, len: 18, color: '#ffffff', width: 2.2 }, shadow: 0.18 });
+  function place() { const s = Math.min(C.W * 0.86 / img.width, C.H * 0.72 / img.height); cat.place(C.W / 2, C.H * 0.6, s); }
   C.onResize = place; place();
+  // 房间背景(AI 出图,垫子在画面中下方,猫正好趴在垫子上);没图退回粉色渐变
+  const drawBg = Chill.background('../assets/xhs/pet-cat/room.jpg', (ctx, W, H) => {
+    const g = ctx.createRadialGradient(W / 2, H * 0.62, 20, W / 2, H * 0.62, W * 0.5);
+    g.addColorStop(0, '#ffd3e2'); g.addColorStop(1, '#fff4f8'); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = 'rgba(232,140,175,0.35)'; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.6 + img.height * cat.scale * 0.36, img.width * cat.scale * 0.5, img.width * cat.scale * 0.12, 0, 0, 7); ctx.fill();
+  });
 
-  let sat = 0, strokes = 0, purrs = 0, strokeAcc = 0, purrLevel = 0, blissT = 0, purrFade = 0;
+  let sat = 0, strokes = 0, purrs = 0, strokeAcc = 0, purrLevel = 0, blissT = 0, purrFade = 0, idleT = 0, zzT = 0;
   const parts = Chill.particles();
   const bestPurrs = Chill.best('nikki_pet-cat_best', 0);
   Chill.$('purrs').textContent = bestPurrs ? '最佳 ' + bestPurrs : '0';
@@ -53,11 +59,10 @@
   cat.onStroke = (len) => {
     strokes += len / 60;                                   // 滑动距离换算成"下"
     sat = Math.min(1, sat + len * 0.0022);
-    strokeAcc += len; purrFade = 1.2;
+    strokeAcc += len; purrFade = 1.2; idleT = 0;
     if (strokeAcc > 160) { strokeAcc = 0; parts.add(C.W / 2 + (Math.random() - .5) * 120, C.H * 0.3, ['♥', '♥', '呼噜~', '舒服~'][Math.random() * 4 | 0], '#ff4d88'); }
     if (Math.random() < 0.05) Squish.Sfx.squish(0.25, 1.3); // 偶尔一声很轻的"蹭"
   };
-  cat.onSquish = null;
 
   function update(dt) {
     cat.update(dt);
@@ -65,12 +70,13 @@
     purrFade = Math.max(0, purrFade - dt);
     purrLevel += ((purrFade > 0 ? 0.35 + sat * 0.65 : 0) - purrLevel) * Math.min(1, dt * 6);
     Squish.Sfx.setPurr(purrLevel);
-    if (sat >= 1 && blissT <= 0) {                         // 满足度满:呼噜一下,猫整体一颤
+    // 打瞌睡:6 秒没摸就冒 zZ(猫本来就闭着眼)
+    idleT += dt; zzT = idleT > 6 ? zzT + dt : 0;
+    if (sat >= 0.995 && blissT <= 0) {                         // 满足度满:呼噜一下,猫整体一颤,闪光
       blissT = 1.6; purrs++; cat.wobbleV += 9; Chill.hitStop(3); Chill.shake(0.25);
       Squish.Sfx.pop(0.8); Chill.toast('呼噜呼噜~ 满足了!');
-      for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.35, '♥', ['#ff4d88', '#ffb000', '#7ed6df'][i % 3]);
-      const coins = Chill.coins(5);
-      Chill.daily('pet-cat', { strokes: Math.round(strokes) });
+      for (let i = 0; i < 10; i++) parts.add(C.W / 2 + (Math.random() - .5) * 180, C.H * 0.3 + Math.random() * 60, ['♥', '✦', '♥'][i % 3], ['#ff4d88', '#ffd43b', '#ff4d88'][i % 3]);
+      Chill.coins(5); Chill.daily('pet-cat', { strokes: Math.round(strokes) });
       if (purrs > bestPurrs) Chill.setBest('nikki_pet-cat_best', purrs);
       Chill.$('purrs').textContent = purrs;
       sat = 0.2;
@@ -83,25 +89,28 @@
   function draw() {
     const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
     ctx.clearRect(0, 0, C.W, C.H);
-    // 垫子:一块椭圆软垫 + 地面阴影
-    ctx.save(); ctx.translate(ox, oy);
-    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.62, 20, C.W / 2, C.H * 0.62, C.W * 0.5);
-    g.addColorStop(0, '#ffd3e2'); g.addColorStop(1, '#fff4f8');
-    ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
-    ctx.fillStyle = 'rgba(232,140,175,0.35)';
-    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.56 + img.height * cat.scale * 0.36, img.width * cat.scale * 0.5, img.width * cat.scale * 0.12, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(ox, oy); drawBg(ctx, C.W, C.H);
+    // 中间压一层淡淡的亮光,让白猫从背景里浮出来
+    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.55, 40, C.W / 2, C.H * 0.55, C.W * 0.55);
+    g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, C.W, C.H);
     ctx.restore();
     cat.draw(ctx);
-    ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
-    // 手指位置画一个小手印提示
+    ctx.save(); ctx.translate(ox, oy);
+    if (zzT > 0) {                                          // 打瞌睡:zZ 从头顶飘上去
+      ctx.fillStyle = 'rgba(192,24,91,0.75)'; ctx.textAlign = 'center';
+      const k = zzT % 1.6; ctx.globalAlpha = Math.max(0, 1 - k / 1.6);
+      ctx.font = `800 ${16 + k * 14}px Nunito, sans-serif`; ctx.fillText('z', C.W * 0.68 + k * 12, C.H * 0.33 - k * 30);
+      ctx.font = `800 ${11 + k * 9}px Nunito, sans-serif`; ctx.fillText('z', C.W * 0.73 + k * 16, C.H * 0.3 - k * 44);
+      ctx.globalAlpha = 1;
+    }
+    parts.draw(ctx); ctx.restore();
     if (!cat.pointer.down && strokes === 0) {
-      ctx.fillStyle = 'rgba(192,24,91,0.55)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('👉 在这里来回滑', C.W / 2, C.H * 0.3);
+      ctx.fillStyle = 'rgba(192,24,91,0.7)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('👉 在猫身上来回滑', C.W / 2, C.H * 0.25);
     }
   }
   Chill.play(update, draw);
   window.__pet = { body: cat, C, get strokes() { return strokes; }, get sat() { return sat; } };   // 测试钩子
-
   Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
   Chill.$('ov').classList.add('show');
 })();

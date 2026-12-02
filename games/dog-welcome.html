@@ -39,10 +39,17 @@
   const C = Chill.canvas(cv, { reserve: 72 });
   const ctx = C.ctx;
   const img = await Chill.loadImage('../assets/art/pet/dog.png', g => { g.fillStyle = '#e0a35a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 85, 90, 0, 0, 7); g.fill(); g.stroke(); });
-  const dog = Squish.create(cv, img, { N: 72, k: 130, d: 7.5, push: 5.5, fur: { count: 130, len: 16, color: '#c98a3a', width: 2.2 }, shadow: 0.2, tearAt: 9 });
+  const dog = Squish.create(cv, img, { N: 72, k: 130, d: 7.5, fur: { count: 130, len: 16, color: '#c98a3a', width: 2.2 }, shadow: 0.2, tearAt: 9,
+    face: { eyes: [[0.45, 0.21], [0.56, 0.21]], size: 0.045, patch: '#e0a35a', color: '#3b2a33' } });   // 兴奋时眯眼
   const G = { phase: 'door', doorA: 0, dogScale: 0, excite: 0, strokes: 0, licks: 0, slobber: [], flood: 0, hearts: [], acc: 0, rush: 0 };
   function place() { const s = Math.min(C.W * 0.78 / img.width, C.H * 0.6 / img.height) * Math.max(0.001, G.dogScale); dog.place(C.W / 2, C.H * 0.6 + (1 - G.dogScale) * 40, s); }
   C.onResize = place; place();
+  // 玄关背景(AI 出图);没图退回程序画的墙 + 地板
+  const drawBg = Chill.background('../assets/xhs/dog-welcome/genkan.jpg', (ctx, W, H) => {
+    ctx.fillStyle = '#eef3fa'; ctx.fillRect(-20, -20, W + 40, H * 0.6 + 20);
+    ctx.fillStyle = '#d9b98c'; ctx.fillRect(-20, H * 0.6 - 4, W + 40, H * 0.4 + 24);
+    ctx.strokeStyle = 'rgba(120,80,40,0.18)'; ctx.lineWidth = 2; for (let x = -20; x < W + 20; x += 48) { ctx.beginPath(); ctx.moveTo(x, H * 0.6); ctx.lineTo(x - 30, H + 20); ctx.stroke(); }
+  });
   let best = Chill.best('nikki_dog-welcome_best', 0);
   Chill.$('licks').textContent = best ? '最佳摸 ' + best + ' 下' : '0 次';
   // 门的位置
@@ -51,7 +58,7 @@
   cv.addEventListener('pointerdown', e => {
     const [x, y] = rel(e); const d = door(); Squish.Sfx.unlock();
     if (G.phase === 'door' && Math.abs(x - d.x) < d.w / 2 + 20 && Math.abs(y - d.y) < d.h / 2 + 30) {   // 按门铃
-      e.stopImmediatePropagation(); G.phase = 'opening'; Squish.Sfx.pop(1.2); setTimeout(() => Squish.Sfx.pop(0.7), 160); Chill.toast('叮咚~', 800);
+      e.stopImmediatePropagation(); G.phase = 'opening'; Squish.Sfx.dingDong(); setTimeout(() => Squish.Sfx.creak(), 500); Chill.toast('叮咚~', 800);
     } else if (G.phase === 'pet' && Math.abs(x - d.x) < d.w / 2 + 20 && y < d.y + d.h / 2) {          // 点门框:关门,狗回去
       e.stopImmediatePropagation(); G.phase = 'leaving'; Squish.Sfx.squish(0.5, 0.8);
     }
@@ -65,14 +72,14 @@
   dog.onStroke = (len) => {
     if (G.phase !== 'pet') return;
     G.strokes += len / 60; G.excite = Math.min(1, G.excite + len * 0.002); G.acc += len;
-    if (G.acc > 120) { G.acc = 0; G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 180, y: C.H * 0.35, t: 0, vx: (Math.random() - .5) * 40 }); if (Math.random() < 0.15) { Squish.Sfx.pop(0.5); Chill.toast('汪!', 500); } }
+    if (G.acc > 120) { G.acc = 0; G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 180, y: C.H * 0.35, t: 0, vx: (Math.random() - .5) * 40 }); if (Math.random() < 0.15) { Squish.Sfx.bark(); dog.setFace('happy', 1); Chill.toast('汪!', 500); } }
   };
   function update(dt) {
     dog.update(dt);
     if (G.phase === 'opening') { G.doorA = Math.min(1, G.doorA + dt * 2.2); if (G.doorA >= 1) { G.phase = 'rush'; G.rush = 0; } }
     if (G.phase === 'rush') {                                               // 狗冲出来:从小到大带弹性
       G.rush += dt; const t = Math.min(1, G.rush / 0.7); G.dogScale = t < 1 ? 1 - Math.pow(1 - t, 3) * (1 + 0.2 * Math.sin(t * 9)) : 1;
-      place(); if (G.rush > 0.75) { G.phase = 'pet'; G.dogScale = 1; place(); dog.wobbleV += 10; Chill.shake(0.6); Chill.hitStop(4); Squish.Sfx.squish(1, 0.7); Chill.toast('汪汪!! 扑上来了!', 1400); for (let i = 0; i < 10; i++) G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 200, y: C.H * 0.4, t: 0, vx: (Math.random() - .5) * 60 }); }
+      place(); if (G.rush > 0.75) { G.phase = 'pet'; G.dogScale = 1; place(); dog.wobbleV += 10; dog.setFace('happy', 2); Chill.shake(0.6); Chill.hitStop(4); Squish.Sfx.squish(1, 0.7); Squish.Sfx.bark(); Chill.toast('汪汪!! 扑上来了!', 1400); for (let i = 0; i < 10; i++) G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 200, y: C.H * 0.4, t: 0, vx: (Math.random() - .5) * 60 }); }
     }
     if (G.phase === 'leaving') { G.dogScale = Math.max(0, G.dogScale - dt * 2); place(); if (G.dogScale <= 0) { G.phase = 'closing'; } }
     if (G.phase === 'closing') { G.doorA = Math.max(0, G.doorA - dt * 2); if (G.doorA <= 0) { G.phase = 'door'; G.excite = 0; } }
@@ -93,13 +100,11 @@
     const d = door(), [ox, oy] = Chill.offset(6, 5);
     ctx.clearRect(0, 0, C.W, C.H);
     ctx.save(); ctx.translate(ox, oy);
-    // 玄关:墙 + 地板
-    ctx.fillStyle = '#eef3fa'; ctx.fillRect(-20, -20, C.W + 40, C.H * 0.6 + 20);
-    ctx.fillStyle = '#d9b98c'; ctx.fillRect(-20, C.H * 0.6 - 4, C.W + 40, C.H * 0.4 + 24);
-    ctx.strokeStyle = 'rgba(120,80,40,0.18)'; ctx.lineWidth = 2; for (let x = -20; x < C.W + 20; x += 48) { ctx.beginPath(); ctx.moveTo(x, C.H * 0.6); ctx.lineTo(x - 30, C.H + 20); ctx.stroke(); }
+    drawBg(ctx, C.W, C.H);
     // 门:门框 + 门板(开门时门板横向变窄 + 露出黑漆漆的门里)
     ctx.fillStyle = '#8a5a2b'; ctx.beginPath(); ctx.roundRect(d.x - d.w / 2 - 10, d.y - d.h / 2 - 10, d.w + 20, d.h + 10, 6); ctx.fill();
     ctx.fillStyle = '#1e2a38'; ctx.fillRect(d.x - d.w / 2, d.y - d.h / 2, d.w, d.h);
+    if (G.phase === 'rush') { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ctx.beginPath(); ctx.moveTo(d.x + Math.cos(a) * d.w * 0.6, d.y + Math.sin(a) * d.h * 0.5); ctx.lineTo(d.x + Math.cos(a) * d.w * 1.1, d.y + Math.sin(a) * d.h * 0.9); ctx.stroke(); } }   // 冲出来的速度线
     if (G.doorA < 1 && G.dogScale === 0) { ctx.fillStyle = '#b9651e'; ctx.font = '800 16px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔔', d.x, d.y - d.h * 0.2); }
     const dw = d.w * (1 - G.doorA * 0.85);
     ctx.fillStyle = '#a8652a'; ctx.beginPath(); ctx.roundRect(d.x - d.w / 2, d.y - d.h / 2, dw, d.h, 4); ctx.fill();

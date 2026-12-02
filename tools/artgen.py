@@ -263,6 +263,19 @@ XHS = [
     ("whack", "grass", "tex", 512, 512, None,
      "seamless top-down cartoon lawn texture, fresh green grass with tiny daisies and clover, "
      "soft hand-drawn sticker style, even lighting, no objects, no text, tileable"),
+    # 解压撸撸系列的背景(竖幅 720×1280,主体压在中间,所以中间要空、别有东西)
+    ("pet-cat", "room", "tex", 720, 1280, "720x1280",
+     "cozy living room floor seen from above at a slight angle, warm wooden floor, a big soft pink round cushion "
+     "in the lower center, a ball of yarn and a small plant in the corners, pastel colors, flat sticker illustration, no characters, no text"),
+    ("pet-horse", "meadow", "tex", 720, 1280, "720x1280",
+     "sunny meadow with soft green grass and tiny flowers, a wooden fence far in the background under a pale blue sky, "
+     "flat sticker illustration style, no characters, no text, empty center"),
+    ("pet-rabbit", "room", "tex", 720, 1280, "720x1280",
+     "cozy room with a soft lavender rug on a wooden floor, a carrot plush toy and a small bookshelf in the corners, "
+     "pastel colors, flat sticker illustration, no characters, no text, empty center"),
+    ("dog-welcome", "genkan", "tex", 720, 1280, "720x1280",
+     "japanese house entryway (genkan) seen from inside, wooden door closed in the upper center, tiled floor, "
+     "a pair of shoes and an umbrella stand at the sides, warm light, flat sticker illustration, no characters, no text"),
 ]
 
 

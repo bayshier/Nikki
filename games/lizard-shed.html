@@ -39,7 +39,7 @@
   const C = Chill.canvas(cv, { reserve: 72 });
   const ctx = C.ctx;
   const img = await Chill.loadImage('../assets/art/pet/lizard.png', g => { g.fillStyle = '#8fd16a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 128, 60, 110, 0, 0, 7); g.fill(); g.stroke(); });
-  const L = { scale: 1, x: 0, y: 0, strips: [], layers: 0, wiggle: 0, wiggleV: 0, pointer: { x: 0, y: 0, down: false }, active: null, flaps: [], sparkles: [] };
+  const L = { scale: 1, x: 0, y: 0, strips: [], layers: 0, wiggle: 0, wiggleV: 0, pointer: { x: 0, y: 0, down: false }, active: null, flaps: [], sparkles: [], flakes: [], happyT: 0, breath: 0 };
   function layout() {
     L.scale = Math.min(C.W * 0.9 / img.width, C.H * 0.82 / img.height);
     L.x = C.W / 2; L.y = C.H / 2 + 10;
@@ -76,13 +76,13 @@
     const p = toImg(x, y), s = L.active, l = stripLocal(s, p.x, p.y);
     const np = Math.max(s.p, Math.min(1, l.along / s.len));
     // 只要往前就记进度(以前要求单次事件跳过 8% 才算,真人慢慢拖永远撕不动);咔嚓声按进度节流
-    if (np > s.p) { const d = np - s.p; s.p = np; if (d > 0.05 || Math.random() < 0.25) Squish.Sfx.crackle(1); }
+    if (np > s.p) { const d = np - s.p; s.p = np; if (d > 0.05 || Math.random() < 0.25) Squish.Sfx.crackle(1); if (Math.random() < 0.5) L.flakes.push({ x: L.pointer.x, y: L.pointer.y, vx: (Math.random() - .5) * 60, vy: -40 - Math.random() * 40, t: 0, r: Math.random() * 6 }); }   // 撕的时候掉碎屑
     if (s.p >= 0.98 && !s.done) {                                          // 0.98 而不是 1:拖到头的浮点数常常是 0.9999
       s.done = true; Squish.Sfx.pop(1.2); Chill.shake(0.15);
       const c = toC(s.x + Math.cos(s.a) * s.len, s.y + Math.sin(s.a) * s.len);
       L.flaps.push({ x: c.x, y: c.y, vx: (Math.random() - .5) * 120, vy: -180, r: 0, vr: (Math.random() - .5) * 12, t: 0, w: s.w * L.scale, h: s.len * L.scale * 0.3 });
       if (L.strips.every(k => k.done)) {                                   // 整层脱完:扭一扭,下一层
-        L.layers++; L.wiggleV += 10; Chill.toast('脱完一层! 亮晶晶~', 1500); Squish.Sfx.pop(0.8);
+        L.layers++; L.wiggleV += 10; L.happyT = 2.4; Chill.toast('脱完一层! 亮晶晶~', 1500); Squish.Sfx.pop(0.8); Squish.Sfx.squeak();
         for (let i = 0; i < 12; i++) L.sparkles.push({ x: L.x + (Math.random() - .5) * 200, y: L.y + (Math.random() - .5) * 200, t: 0 });
         Chill.coins(10); Chill.daily('lizard-shed', { layers: L.layers });
         let best = Chill.best('nikki_lizard-shed_best', 0); if (L.layers > best) Chill.setBest('nikki_lizard-shed_best', L.layers);
@@ -98,6 +98,8 @@
 
   function update(dt) {
     L.wiggleV += -L.wiggle * 120 * dt; L.wiggleV *= Math.max(0, 1 - 5 * dt); L.wiggle += L.wiggleV * dt;
+    L.breath += dt; L.happyT = Math.max(0, L.happyT - dt);
+    for (let i = L.flakes.length - 1; i >= 0; i--) { const f = L.flakes[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 120 * dt; if (f.t > 1) L.flakes.splice(i, 1); }
     for (let i = L.flaps.length - 1; i >= 0; i--) { const f = L.flaps[i]; f.t += dt; f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; if (f.t > 1.4) L.flaps.splice(i, 1); }
     for (let i = L.sparkles.length - 1; i >= 0; i--) { if ((L.sparkles[i].t += dt) > 1) L.sparkles.splice(i, 1); }
     Chill.meter(Chill.$('meter'), L.strips.filter(s => s.done).length / L.strips.length);
@@ -110,7 +112,13 @@
     ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.beginPath(); ctx.ellipse(L.x, L.y + 95 * L.scale, 150 * L.scale, 16 * L.scale, 0, 0, 7); ctx.fill();
     // 蜥蜴(脱完一层时左右扭)
     ctx.save(); ctx.translate(L.x, L.y + img.height * L.scale / 2); ctx.rotate(L.wiggle * 0.06); ctx.translate(-L.x, -(L.y + img.height * L.scale / 2));
-    ctx.drawImage(img, L.x - img.width * L.scale / 2, L.y - img.height * L.scale / 2, img.width * L.scale, img.height * L.scale);
+    const br = 1 + Math.sin(L.breath * 1.8) * 0.015;                           // 呼吸
+    ctx.drawImage(img, L.x - img.width * L.scale * br / 2, L.y - img.height * L.scale / 2, img.width * L.scale * br, img.height * L.scale);
+    if (L.happyT > 0) {                                                        // 脱完一层:用身体色盖住眼睛画眯眼
+      ctx.save(); ctx.globalAlpha = Math.min(1, L.happyT); ctx.strokeStyle = '#2a3a1a'; ctx.fillStyle = '#7fcf5a';
+      for (const ex of [0.40, 0.60]) { const px = L.x + (ex - 0.5) * img.width * L.scale, py = L.y + (0.27 - 0.5) * img.height * L.scale; ctx.beginPath(); ctx.ellipse(px, py, 14 * L.scale, 11 * L.scale, 0, 0, 7); ctx.fill(); ctx.lineWidth = 3 * L.scale; ctx.beginPath(); ctx.arc(px, py + 3 * L.scale, 9 * L.scale, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+      ctx.restore();
+    }
     // 旧皮:每块沿方向画一个圆角矩形;撕掉的部分换成"新皮高光",前沿画翻起来的小片
     for (const s of L.strips) {
       if (s.done) { drawFresh(s, 1); continue; }
@@ -134,6 +142,7 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -s.w / 2 + 6); ctx.lineTo(p * s.len - 6, -s.w / 2 + 6); ctx.stroke();
       ctx.restore();
     }
+    for (const f of L.flakes) { ctx.fillStyle = `rgba(255,248,230,${0.9 * (1 - f.t)})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.5, 0, 7); ctx.fill(); }
     for (const f of L.flaps) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = 'rgba(255,248,230,0.95)'; ctx.strokeStyle = 'rgba(170,140,110,0.9)'; ctx.beginPath(); ctx.ellipse(0, 0, f.w / 2, f.h, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
     for (const sp of L.sparkles) { ctx.fillStyle = `rgba(255,255,255,${1 - sp.t})`; ctx.font = '800 18px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', sp.x, sp.y - sp.t * 40); }
     // 镊子:按下时画在手指处

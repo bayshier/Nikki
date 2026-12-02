@@ -37,9 +37,16 @@
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/rabbit.png', g => { g.fillStyle = '#fff'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 150, 80, 70, 0, 0, 7); g.ellipse(100, 70, 22, 60, -0.3, 0, 7); g.ellipse(156, 70, 22, 60, 0.3, 0, 7); g.fill(); g.stroke(); });
-  const bun = Squish.create(cv, img, { N: 72, k: 90, d: 6, push: 5.5, fur: { count: 100, len: 24, color: '#ffffff', width: 2.4 }, shadow: 0.16 });
-  function place() { const s = Math.min(C.W * 0.8 / img.width, C.H * 0.8 / img.height); bun.place(C.W / 2, C.H * 0.55, s); }
+  // 脸:两只蓝眼睛(归一化 0.32/0.29 与 0.52/0.29),安心时用白毛盖掉再画眯眼;鼻子嘴巴沿用原图
+  const bun = Squish.create(cv, img, { N: 72, k: 90, d: 6, fur: { count: 100, len: 24, color: '#ffffff', width: 2.4 }, shadow: 0.16,
+    face: { eyes: [[0.32, 0.29], [0.52, 0.29]], size: 0.045, patch: '#ffffff', color: '#3b2a33' } });
+  function place() { const s = Math.min(C.W * 0.8 / img.width, C.H * 0.8 / img.height); bun.place(C.W / 2, C.H * 0.58, s); }
   C.onResize = place; place();
+  // 客厅背景(AI 出图);没图退回渐变
+  const drawBg = Chill.background('../assets/xhs/pet-rabbit/room.jpg', (ctx, W, H) => {
+    const g = ctx.createRadialGradient(W / 2, H * 0.55, 20, W / 2, H * 0.55, W * 0.55);
+    g.addColorStop(0, '#f6f0fc'); g.addColorStop(1, '#e6daf5'); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  });
 
   let sat = 0, strokes = 0, blinks = 0, acc = 0, blissT = 0, sleepy = 0;
   const parts = Chill.particles();
@@ -53,9 +60,9 @@
   function update(dt) {
     bun.update(dt);
     sat = Math.max(0, sat - dt * 0.05);
-    if (sat >= 1 && blissT <= 0) {                       // 安心了:眯眼,整个身子一瘫
-      blissT = 2; sleepy = 2.5; blinks++; bun.wobbleV += 10; Chill.hitStop(4); Chill.shake(0.25);
-      Squish.Sfx.pop(1.5); Chill.toast('眼睛眯起来了~ 好安心');
+    if (sat >= 0.995 && blissT <= 0) {                       // 安心了:眯眼,整个身子一瘫
+      blissT = 2; sleepy = 2.5; blinks++; bun.wobbleV += 10; bun.setFace('happy', 2.5); Chill.hitStop(4); Chill.shake(0.25);
+      Squish.Sfx.squeak(); Squish.Sfx.pop(1.5); Chill.toast('眼睛眯起来了~ 好安心');
       for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#8e4ec6');
       Chill.coins(5); Chill.daily('pet-rabbit', { strokes: Math.round(strokes) });
       if (blinks > best) Chill.setBest('nikki_pet-rabbit_best', blinks);
@@ -68,10 +75,9 @@
     const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
     ctx.clearRect(0, 0, C.W, C.H);
     ctx.save(); ctx.translate(ox, oy);
-    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.55, 20, C.W / 2, C.H * 0.55, C.W * 0.55);
-    g.addColorStop(0, '#f6f0fc'); g.addColorStop(1, '#e6daf5'); ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    drawBg(ctx, C.W, C.H);
     ctx.fillStyle = 'rgba(170,140,210,0.3)';
-    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.55 + img.height * bun.scale * 0.38, img.width * bun.scale * 0.46, img.width * bun.scale * 0.1, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.58 + img.height * bun.scale * 0.38, img.width * bun.scale * 0.46, img.width * bun.scale * 0.1, 0, 0, 7); ctx.fill();
     ctx.restore();
     bun.draw(ctx);
     ctx.save(); ctx.translate(ox, oy);

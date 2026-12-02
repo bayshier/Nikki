@@ -37,11 +37,14 @@
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/bread.png', g => { g.fillStyle = '#f3d9a8'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 100, 85, 0, 0, 7); g.fill(); g.stroke(); });
-  const bread = Squish.create(cv, img, { N: 72, k: 110, d: 7, push: 6, grab: 14, fur: null, shadow: 0.3, tearAt: 9 });
+  const bread = Squish.create(cv, img, { N: 72, k: 110, d: 7, fur: null, shadow: 0.3, tearAt: 9,
+    face: { eyes: [[0.45, 0.70], [0.55, 0.70]], mouth: [0.5, 0.76], size: 0.04, eyesAlways: true, color: '#5a3a2a', tongue: '#ff9aa8' } });   // 原图没脸,画一张困困的脸
   function place() { const s = Math.min(C.W * 0.8 / img.width, C.H * 0.66 / img.height); bread.place(C.W / 2, C.H * 0.56, s); }
   C.onResize = place; place();
 
   let soft = 0, squishes = 0, wasDeep = false, lastSound = 0, folds = 0;
+  let puffs = [];                                            // 面粉扑:每捏一下冒几粒白粉
+  let slideAcc = 0;                                          // 连续滑动按压的累计距离
   const parts = Chill.particles();
   let best = Chill.best('nikki_squish-bread_best', 0);
   Chill.$('best').textContent = best ? '最佳 ' + best : '0';
@@ -51,11 +54,21 @@
     if (deep > 0.22 && !wasDeep) {
       wasDeep = true; squishes++; soft = Math.min(1, soft + 0.09);
       Squish.Sfx.squish(Math.min(1, deep * 3), 1.15);
+      const p = bread.pointer; for (let i = 0; i < 5; i++) puffs.push({ x: p.x + (Math.random() - .5) * 50, y: p.y + (Math.random() - .5) * 30, vx: (Math.random() - .5) * 80, vy: -30 - Math.random() * 50, t: 0, r: 3 + Math.random() * 4 });
       if (squishes % 4 === 0) parts.add(C.W / 2 + (Math.random() - .5) * 120, C.H * 0.3, ['むに~', '捏~, 按~, ♥'][Math.random() * 4 | 0], '#c77a1a');
     } else if (deep < 0.08) wasDeep = false;
+    // 连着滑着按(凹陷一直很深)也要算"揉":每滑 120px 记一下,不然一直按着只算 1 次
+    if (deep > 0.2) {
+      slideAcc += Math.hypot(bread.pointer.vx, bread.pointer.vy);
+      if (slideAcc > 120) {
+        slideAcc = 0; squishes++; soft = Math.min(1, soft + 0.09); Squish.Sfx.squish(0.6, 1.15);
+        const q0 = bread.pointer; for (let i = 0; i < 3; i++) puffs.push({ x: q0.x + (Math.random() - .5) * 50, y: q0.y + (Math.random() - .5) * 30, vx: (Math.random() - .5) * 80, vy: -30 - Math.random() * 50, t: 0, r: 3 + Math.random() * 4 });
+      }
+    }
     soft = Math.max(0, soft - dt * 0.02);
-    if (soft >= 1) {                                       // 揉透了:面包一颤,冒热气,发金币
-      folds++; bread.wobbleV += 9; Chill.hitStop(4); Chill.shake(0.3);
+    for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 60 * dt; if (q.t > 0.9) puffs.splice(i, 1); }
+    if (soft >= 0.995) {                                       // 揉透了:面包一颤,冒热气,发金币
+      folds++; bread.wobbleV += 9; bread.setFace('happy', 2.5); Chill.hitStop(4); Chill.shake(0.3);
       Squish.Sfx.pop(0.7); Chill.toast('揉透了! 这块面包绝了');
       for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#c77a1a');
       Chill.coins(8); Chill.daily('squish-bread', { squishes });
@@ -75,7 +88,9 @@
     ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.56 + img.height * bread.scale * 0.38, img.width * bread.scale * 0.46, img.width * bread.scale * 0.1, 0, 0, 7); ctx.fill();
     ctx.restore();
     bread.draw(ctx);
-    ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
+    ctx.save(); ctx.translate(ox, oy);
+    for (const q of puffs) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - q.t / 0.9)})`; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+    parts.draw(ctx); ctx.restore();
     if (!bread.pointer.down && squishes === 0) { ctx.fillStyle = 'rgba(199,122,26,0.85)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 使劲按下去滑一滑', C.W / 2, C.H * 0.22); }
   }
   Chill.play(update, draw);

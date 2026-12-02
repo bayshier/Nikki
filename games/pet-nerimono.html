@@ -37,7 +37,8 @@
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/nerimono.png', g => { g.fillStyle = '#fbf8f2'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.roundRect(28, 90, 200, 100, 30); g.fill(); g.stroke(); });
-  const cake = Squish.create(cv, img, { N: 72, k: 60, d: 14, push: 5, fur: null, shadow: 0.32 });
+  const cake = Squish.create(cv, img, { N: 72, k: 60, d: 14, fur: null, shadow: 0.32,
+    face: { eyes: [[0.44, 0.5], [0.56, 0.5]], mouth: [0.5, 0.56], size: 0.04, eyesAlways: true, color: '#5a3a2a', tongue: '#ff9aa8' } });   // 原图没脸,给鱼糕画一张
   function place() { const s = Math.min(C.W * 0.86 / img.width, C.H * 0.6 / img.height); cake.place(C.W / 2, C.H * 0.5, s); }
   C.onResize = place; place();
 
@@ -53,8 +54,8 @@
   function update(dt) {
     cake.update(dt);
     sat = Math.max(0, sat - dt * 0.045);
-    if (sat >= 1) {                                        // 摸透了:整块一颤,冒一圈热气
-      bounces++; cake.wobbleV += 8; Chill.hitStop(3); Chill.shake(0.2);
+    if (sat >= 0.995) {                                        // 摸透了:整块一颤,冒一圈热气,鱼糕笑一下
+      bounces++; cake.wobbleV += 8; cake.setFace('happy', 2.2); Chill.hitStop(3); Chill.shake(0.2);
       Squish.Sfx.squish(1, 0.5); Chill.toast('むにゅ~ 摸透了');
       for (let i = 0; i < 10; i++) steam.push({ x: C.W / 2 + (Math.random() - .5) * 180, y: C.H * 0.42, t: 0, vx: (Math.random() - .5) * 20 });
       for (let i = 0; i < 6; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#b9771e');
@@ -75,6 +76,10 @@
     ctx.strokeStyle = 'rgba(120,70,20,0.18)'; ctx.lineWidth = 2;
     for (let y = 0; y < C.H + 40; y += 26) { ctx.beginPath(); ctx.moveTo(-20, y - 20); ctx.bezierCurveTo(C.W * 0.3, y - 14, C.W * 0.6, y - 26, C.W + 20, y - 18); ctx.stroke(); }
     ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 10; ctx.strokeRect(-16, -16, C.W + 32, C.H + 32);
+    // 装饰:左上一小碟酱油,右下一双筷子
+    ctx.fillStyle = '#f4f4f0'; ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(56, 54, 34, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4a2a14'; ctx.beginPath(); ctx.ellipse(56, 54, 24, 8, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c9762a'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(C.W - 150, C.H - 44); ctx.lineTo(C.W - 40, C.H - 72); ctx.moveTo(C.W - 150, C.H - 30); ctx.lineTo(C.W - 40, C.H - 56); ctx.stroke();
     ctx.restore();
     cake.draw(ctx);
     ctx.save(); ctx.translate(ox, oy);

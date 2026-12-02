@@ -85,5 +85,14 @@ const Chill = (() => {
       get n() { return list.length; }
     };
   }
-  return { canvas, loadImage, toast, meter, best, setBest, daily, coins, hitStop, shake, offset, play, particles, $, has };
+  /* 背景:有图就 cover-fit 铺满(整张,居中),没图走 fallback 画法。返回一个 draw(ctx, W, H) */
+  function background(src, fallback) {
+    const st = { img: null, ready: false };
+    const im = new Image(); im.onload = () => { st.img = im; st.ready = true; }; im.onerror = () => {}; im.src = src;
+    return (ctx, W, H) => {
+      if (st.ready) { const k = Math.max((W + 28) / st.img.width, (H + 28) / st.img.height); const iw = st.img.width * k, ih = st.img.height * k; ctx.drawImage(st.img, (W - iw) / 2, (H - ih) / 2, iw, ih); }
+      else fallback(ctx, W, H);
+    };
+  }
+  return { canvas, loadImage, toast, meter, best, setBest, daily, coins, hitStop, shake, offset, play, particles, background, $, has };
 })();

@@ -37,9 +37,16 @@
   const cv = Chill.$('cv');
   const C = Chill.canvas(cv, { reserve: 72 });
   const img = await Chill.loadImage('../assets/art/pet/horse.png', g => { g.fillStyle = '#b07a4a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 90, 100, 0, 0, 7); g.fill(); g.stroke(); });
-  const horse = Squish.create(cv, img, { N: 72, k: 240, d: 11, push: 3.6, fur: { count: 160, len: 12, color: '#6b4226', width: 2 }, shadow: 0.2 });
-  function place() { const s = Math.min(C.W * 0.84 / img.width, C.H * 0.8 / img.height); horse.place(C.W / 2, C.H * 0.54, s); }
+  // 脸:侧面只看得见一只眼(归一化 0.21, 0.23),开心时用毛色盖掉原图的眼睛再画眯眼
+  const horse = Squish.create(cv, img, { N: 72, k: 240, d: 11, fur: { count: 160, len: 12, color: '#6b4226', width: 2 }, shadow: 0.2,
+    face: { eyes: [[0.21, 0.23]], mouth: [0.11, 0.37], size: 0.05, patch: '#a5673a', color: '#3b2a33' } });
+  function place() { const s = Math.min(C.W * 0.84 / img.width, C.H * 0.8 / img.height); horse.place(C.W / 2, C.H * 0.6, s); }
   C.onResize = place; place();
+  // 草地背景(AI 出图);没图退回渐变
+  const drawBg = Chill.background('../assets/xhs/pet-horse/meadow.jpg', (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#e9f1d5'); g.addColorStop(0.65, '#d7e8b8'); g.addColorStop(0.651, '#c9a56b'); g.addColorStop(1, '#b58e55');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  });
 
   let sat = 0, strokes = 0, snorts = 0, acc = 0, blissT = 0;
   const parts = Chill.particles();
@@ -53,9 +60,9 @@
   function update(dt) {
     horse.update(dt);
     sat = Math.max(0, sat - dt * 0.05);
-    if (sat >= 1 && blissT <= 0) {                       // 舒服了:打响鼻(低音 pop + 噪声),马一抖
-      blissT = 1.6; snorts++; horse.wobbleV += 7; Chill.hitStop(3); Chill.shake(0.2);
-      Squish.Sfx.pop(0.45); Squish.Sfx.squish(0.8, 0.5); Chill.toast('呼哧~ 打了个响鼻');
+    if (sat >= 0.995 && blissT <= 0) {                       // 舒服了:打响鼻(低音 pop + 噪声),马一抖
+      blissT = 1.6; snorts++; horse.wobbleV += 7; horse.setFace('happy', 2.2); Chill.hitStop(3); Chill.shake(0.2);
+      Squish.Sfx.snort(); Squish.Sfx.squish(0.8, 0.5); Chill.toast('呼哧~ 打了个响鼻');
       for (let i = 0; i < 6; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#a8552b');
       Chill.coins(5); Chill.daily('pet-horse', { strokes: Math.round(strokes) });
       if (snorts > best) Chill.setBest('nikki_pet-horse_best', snorts);
@@ -68,10 +75,9 @@
     const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
     ctx.clearRect(0, 0, C.W, C.H);
     ctx.save(); ctx.translate(ox, oy);
-    const g = ctx.createLinearGradient(0, 0, 0, C.H); g.addColorStop(0, '#e9f1d5'); g.addColorStop(0.65, '#d7e8b8'); g.addColorStop(0.651, '#c9a56b'); g.addColorStop(1, '#b58e55');
-    ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);        // 草地 + 泥地
+    drawBg(ctx, C.W, C.H);
     ctx.fillStyle = 'rgba(90,60,30,0.25)';
-    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.54 + img.height * horse.scale * 0.44, img.width * horse.scale * 0.42, img.width * horse.scale * 0.08, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.6 + img.height * horse.scale * 0.44, img.width * horse.scale * 0.42, img.width * horse.scale * 0.08, 0, 0, 7); ctx.fill();
     ctx.restore();
     horse.draw(ctx);
     ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
