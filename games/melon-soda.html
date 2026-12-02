@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="哈密瓜汽水君别洒了:拖着杯子倾斜,液面会晃,别让汽水洒出来,也别把冰激凌碰化。Nikki 游戏合集「解压撸撸」系列。">
+<title> soda 哈密瓜汽水君别洒了 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #e3f7ee; --chill-bg2: #cdeee0; --chill-accent: #1e9e63; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🥤 哈密瓜汽水君别洒了</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">汽水</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">撑了</div><div class="v" id="time">0 秒</div></div>
+  <div class="item"><div class="l">最佳</div><div class="v" id="best">--</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">左右拖动 = 倾斜杯子 · 液面会跟着晃,别让汽水漫过杯口 · ⚠️ 别碰上面的冰激凌,会化 · 汽水剩两成 / 冰激凌化光就结束</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🥤 哈密瓜汽水君别洒了</h2>
+    <p>一杯哈密瓜汽水,顶上蹲着一颗香草冰激凌。<br>手指<b>左右拖动</b>倾斜杯子,液面会慢半拍地晃——晃过杯口就洒了。<br>
+       ⚠️ 别碰冰激凌(碰了会化),也别一直倾斜不回正。</p>
+    <small>灵感:YYゲーム「メロンソーダくんこぼさないで」· 建议开着声音</small>
+    <button class="btn" id="btn-start">端起来</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 哈密瓜汽水君 —— 复刻自 YYゲーム 的「メロンソーダくんこぼさないで」
+   不用软体引擎:杯子倾角 θ 跟着手指,液面在杯坐标系里的角度 = -θ + 滞后(弹簧),
+   液面任一侧高过杯口就洒(液面下降、飞出几滴水);冰激凌被碰到就化。 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const ctx = C.ctx;
+  // 液面起始 95%:杯口离液面只剩一点余量 —— 慢慢倾到 30° 不会洒,猛一倾(液面晃过头)就会洒,这才是"别洒了"的张力。
+  // 以前起始 86%、最大倾角 26°,怎么倾都洒不出来,是个没有失败的死局
+  const G = { theta: 0, thetaV: 0, lag: 0, lagV: 0, level: 0.95, scoop: 1, t: 0, over: false, drops: [], bubbles: [], running: false };
+  let best = Chill.best('nikki_melon-soda_best', 0);
+  Chill.$('best').textContent = best ? best + ' 秒' : '--';
+  const geo = () => { const gh = Math.min(C.H * 0.56, 300), gw = gh * 0.62; return { gh, gw, px: C.W / 2, py: C.H * 0.82 }; };
+  // 指针:按下记起点,横向位移 → 目标倾角(±26°);松手后杯子自己回正(有惯性)
+  let dragging = false, x0 = 0, theta0 = 0;
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); Squish.Sfx.unlock(); dragging = true; x0 = e.clientX; theta0 = G.theta; });
+  cv.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const target = Math.max(-0.62, Math.min(0.62, theta0 + (e.clientX - x0) / 220));
+    G.thetaV += (target - G.theta) * 0.5;               // 弹簧追手指
+    const rc = cv.getBoundingClientRect(), { gh, gw, px, py } = geo();
+    const lx = e.clientX - rc.left - px, ly = e.clientY - rc.top - (py - gh);   // 杯坐标系下
+    const sx = Math.sin(G.theta) * 0, sy = 0;
+    const scoopX = 0, scoopY = -gh - 10;
+    // 旋转回杯坐标
+    const rx = lx * Math.cos(-G.theta) - ly * Math.sin(-G.theta), ry = lx * Math.sin(-G.theta) + ly * Math.cos(-G.theta);
+    if (Math.hypot(rx - scoopX, ry - scoopY) < 40) { G.scoop = Math.max(0, G.scoop - 0.02); if (Math.random() < 0.3) Squish.Sfx.squish(0.3, 1.8); }
+  });
+  const end = () => { dragging = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+  function update(dt) {
+    const { gh, gw, px, py } = geo();
+    // 杯子:不拖时回正(弹簧 + 阻尼);拖时被手指弹簧拉
+    if (!dragging) G.thetaV += -G.theta * 30 * dt;
+    G.thetaV *= Math.max(0, 1 - 4 * dt); G.theta += G.thetaV * dt * 6;
+    G.theta = Math.max(-0.55, Math.min(0.55, G.theta));
+    // 液面滞后:理想是"世界水平"(杯坐标里 = -θ),实际慢半拍;快速倾斜会让它晃得更凶
+    G.lagV += -(G.lag - 0) * 40 * dt - G.lagV * 2.2 * dt + (-G.thetaV * 0.9) * dt * 6;
+    G.lagV *= Math.max(0, 1 - 1.8 * dt); G.lag += G.lagV * dt * 6;
+    const surf = -G.theta + G.lag;                       // 液面在杯坐标里的角度
+    // 洒:液面两端任一高过杯口
+    const inner = gw * 0.42, ys = -G.level * gh * 0.86 - gh * 0.04;
+    const edge = Math.tan(surf) * inner, hi = ys - Math.abs(edge);
+    if (hi < -gh * 0.97 && G.level > 0.2) {
+      const amount = Math.min(0.03, (-gh * 0.97 - hi) / gh * 0.9) * (0.5 + Math.abs(G.lagV));
+      G.level = Math.max(0, G.level - amount * dt * 12);
+      const side = Math.sign(edge) || 1;
+      for (let i = 0; i < 2; i++) G.drops.push({ x: side * inner, y: -gh, vx: side * (60 + Math.random() * 80), vy: -60 - Math.random() * 80, r: 3 + Math.random() * 3 });
+      if (!update._spillT || update._spillT < G.t - 0.5) { Squish.Sfx.squish(0.5, 0.9); update._spillT = G.t; }
+    }
+    G.scoop = Math.max(0, G.scoop - dt * 0.006);         // 自然融化很慢
+    for (let i = G.drops.length - 1; i >= 0; i--) { const d = G.drops[i]; d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.y > 20) G.drops.splice(i, 1); }
+    // 气泡
+    if (Math.random() < 0.5) G.bubbles.push({ x: (Math.random() - .5) * inner * 1.6, y: -gh * 0.1, r: 1 + Math.random() * 2.5, v: 30 + Math.random() * 40 });
+    for (let i = G.bubbles.length - 1; i >= 0; i--) { const b = G.bubbles[i]; b.y -= b.v * dt; b.x += Math.sin(G.t * 6 + b.r * 9) * 8 * dt; if (b.y < ys + 4) G.bubbles.splice(i, 1); }
+    if (G.running && !G.over) { G.t += dt; Chill.$('time').textContent = Math.round(G.t) + ' 秒'; }
+    Chill.meter(Chill.$('meter'), G.level);
+    if (G.running && !G.over && (G.level <= 0.2 || G.scoop <= 0.25)) {
+      G.over = true; const secs = Math.round(G.t);
+      const gain = Chill.daily('melon-soda', { seconds: secs }); Chill.coins(Math.min(40, 5 + Math.floor(secs / 3)));
+      if (secs > best) { best = secs; Chill.setBest('nikki_melon-soda_best', best); Chill.$('best').textContent = best + ' 秒'; }
+      Squish.Sfx.crackle(4); Chill.shake(0.5);
+      Chill.$('ov').innerHTML = `<div class="ovcard"><h2>${G.level <= 0.2 ? '💦 汽水洒光了…' : '🍦 冰激凌化光了…'}</h2><p>撑了 <b>${secs} 秒</b> · 汽水还剩 ${Math.round(G.level * 100)}% · 冰激凌 ${Math.round(G.scoop * 100)}%${gain ? '<br>每日挑战完成 +' + gain.reward + ' 金币!' : ''}</p><button class="btn" id="btn-start">再来一杯</button></div>`;
+      Chill.$('ov').classList.add('show'); bindStart();
+    }
+  }
+  function draw() {
+    const { gh, gw, px, py } = geo();
+    ctx.clearRect(0, 0, C.W, C.H);
+    // 桌面 + 杯影
+    ctx.fillStyle = '#fdfefe'; ctx.fillRect(0, 0, C.W, C.H);
+    ctx.fillStyle = '#d9f3e6'; ctx.fillRect(0, py - 6, C.W, C.H - py + 6);
+    ctx.fillStyle = 'rgba(30,120,80,0.18)'; ctx.beginPath(); ctx.ellipse(px, py + 8, gw * 0.7, 16, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(px, py); ctx.rotate(G.theta);
+    const inner = gw * 0.42, ys = -G.level * gh * 0.86 - gh * 0.04, surf = -G.theta + G.lag;
+    // 杯壁(上宽下窄的梯形)
+    const glassPath = () => { ctx.beginPath(); ctx.moveTo(-gw / 2, -gh); ctx.lineTo(gw / 2, -gh); ctx.lineTo(gw * 0.4, 0); ctx.lineTo(-gw * 0.4, 0); ctx.closePath(); };
+    glassPath(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
+    ctx.save(); glassPath(); ctx.clip();
+    // 汽水:从液面往下填
+    ctx.beginPath(); ctx.moveTo(-gw, ys - Math.tan(surf) * gw); ctx.lineTo(gw, ys + Math.tan(surf) * gw); ctx.lineTo(gw, 20); ctx.lineTo(-gw, 20); ctx.closePath();
+    const g = ctx.createLinearGradient(0, ys, 0, 0); g.addColorStop(0, '#7cf0b4'); g.addColorStop(1, '#2ec47a'); ctx.fillStyle = g; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (const b of G.bubbles) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); }
+    // 冰块
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
+    for (const [ix, iy, s] of [[-inner * 0.45, ys + 40, 22], [inner * 0.3, ys + 70, 20], [-inner * 0.1, ys + 110, 18]]) { ctx.save(); ctx.translate(ix, iy); ctx.rotate(0.4); ctx.beginPath(); ctx.roundRect(-s / 2, -s / 2, s, s, 5); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    // 液面高光
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-gw, ys - Math.tan(surf) * gw); ctx.lineTo(gw, ys + Math.tan(surf) * gw); ctx.stroke();
+    // 杯壁高光
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-gw * 0.42, -gh, gw * 0.07, gh);
+    ctx.restore();
+    glassPath(); ctx.strokeStyle = 'rgba(120,150,140,0.9)'; ctx.lineWidth = 4; ctx.stroke();
+    // 冰激凌(随杯倾斜)+ 樱桃
+    if (G.scoop > 0) { const r = 42 * (0.5 + G.scoop * 0.5); ctx.fillStyle = G.scoop > 0.6 ? '#fff8e8' : '#f6ffe0'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -gh - r * 0.3, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(r * 0.25, -gh - r * 0.9, r * 0.18, 0, 7); ctx.fill(); }
+    // 吸管
+    ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(gw * 0.18, -gh * 0.5); ctx.lineTo(gw * 0.3, -gh - 70); ctx.stroke();
+    ctx.restore();
+    // 洒出的水滴(世界坐标)
+    ctx.save(); ctx.translate(px, py); ctx.fillStyle = '#3fd48a'; for (const d of G.drops) { ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill(); } ctx.restore();
+    if (!G.running) { ctx.fillStyle = 'rgba(30,158,99,0.85)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 左右拖动试试', C.W / 2, C.H * 0.3); }
+  }
+  Chill.play(update, draw);
+  function bindStart() { const b = Chill.$('btn-start'); b.onclick = () => { Chill.$('ov').classList.remove('show'); G.running = true; G.over = false; G.t = 0; G.level = 0.95; G.scoop = 1; G.theta = G.lag = G.thetaV = G.lagV = 0; Chill.$('time').textContent = '0 秒'; Squish.Sfx.unlock(); }; }
+  bindStart(); Chill.$('ov').classList.add('show');
+  window.__soda = G;
+})();
+</script>
+</body>
+</html>

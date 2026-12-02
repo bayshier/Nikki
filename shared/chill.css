@@ -1,0 +1,53 @@
+/* ============================================================
+   Nikki · chill.css ——「解压撸撸」系列共用样式(12 款)
+   粉纸底 + 白色 HUD 卡 + 实心纸卡开局面板(与合集其它游戏同一套皮肤)
+   页面规范见 AGENTS.md:对比度 ≥4.5:1、最小字号 12px、不禁缩放、减少动态效果
+   ============================================================ */
+:root { --hk-deep: #c2185b; --hk-muted: #8f5267; --chill-accent: #c2185b; --chill-bg1: #ffe3ee; --chill-bg2: #ffd0e2; }
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: "Nunito", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #4a2f3a; line-height: 1.5; user-select: none;
+  background: linear-gradient(160deg, var(--chill-bg1) 0%, var(--chill-bg2) 55%, #ffe9f1 100%) fixed;
+  display: flex; flex-direction: column; align-items: center; padding: 12px 16px 14px; min-height: 100dvh;   /* 左右 ≥16px,体检的贴边项 */
+}
+header { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+header h1 { font-size: 20px; color: var(--hk-deep); flex: 1; text-shadow: 0 2px 0 #fff; }
+.home {
+  text-decoration: none; font-size: 13px; font-weight: 800; color: var(--hk-deep);
+  background: #fff; border: 2px solid rgba(255,158,196,0.5); border-radius: 12px; padding: 6px 12px; min-height: 32px;
+  display: inline-flex; align-items: center; box-shadow: 0 3px 0 -1px #f3b7cc;
+}
+.hud { width: 100%; max-width: 520px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.hud .item {
+  background: rgba(255,255,255,0.9); border: 2px solid rgba(255,158,196,0.5); border-radius: 14px;
+  padding: 6px 12px; min-width: 86px; box-shadow: 0 3px 0 -1px #f3b7cc;
+}
+.hud .l { font-size: 12px; color: var(--hk-muted); font-weight: 800; }
+.hud .v { font-size: 18px; font-weight: 800; color: var(--hk-deep); font-variant-numeric: tabular-nums; }
+.hud .item.meter { flex: 1; min-width: 140px; }
+.meter { height: 14px; border-radius: 99px; background: #f3dbe5; overflow: hidden; margin-top: 4px; }
+.meter i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--chill-accent), #ff7aa8); transition: width .15s ease-out; }
+canvas#cv { display: block; border-radius: 22px; border: 4px solid rgba(255,158,196,0.6); background: #fff6fa; box-shadow: 0 8px 0 -2px #f3b7cc, 0 18px 30px rgba(255,158,196,0.35); touch-action: none; max-width: 100%; }
+.tip { margin-top: 10px; font-size: 12px; font-weight: 800; color: var(--hk-muted); text-align: center; line-height: 1.7; max-width: 520px; min-height: 2.4em; }
+.tip.hot { background: #ffd25a; color: #3a2a08; padding: 6px 12px; border-radius: 999px; }
+.toast {
+  position: fixed; left: 50%; top: 22%; transform: translateX(-50%) scale(.8); z-index: 20; pointer-events: none;
+  background: #fff; color: var(--hk-deep); font-weight: 800; font-size: 18px; padding: 10px 18px; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(192,24,91,.25); opacity: 0; transition: opacity .25s, transform .25s cubic-bezier(.34,1.56,.64,1);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) scale(1); }
+/* 开局 / 结算纸卡(与卡丁车 / 高尔夫同一套 .ovcard) */
+.overlay { position: fixed; inset: 0; z-index: 50; background: rgba(44,24,38,.42); backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 16px; }
+.overlay.show { display: flex; }
+.ovcard { background: #fffaf2; color: #3b2a33; border-radius: 22px; padding: 18px 18px 16px; width: 100%; max-width: 340px; text-align: center; box-shadow: 0 12px 32px rgba(60,20,40,.28); border: 2px solid #fff; animation: pop .4s cubic-bezier(.34,1.56,.64,1); }
+@keyframes pop { from { transform: scale(.8); opacity: 0; } }
+.ovcard h2 { font-size: 24px; margin: 0 0 8px; color: var(--hk-deep); }
+.ovcard p { font-size: 14px; line-height: 1.8; margin: 0 0 14px; color: #5a4650; }
+.ovcard small { display: block; margin-top: 10px; font-size: 12px; color: var(--hk-muted); line-height: 1.6; }
+.ovcard .hero { display: block; margin: 0 auto 6px; max-width: 140px; max-height: 140px; filter: drop-shadow(0 6px 8px rgba(60,20,40,.25)); }
+.btn { border: none; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #c2185b, #d6306f); padding: 12px 28px; border-radius: 999px; box-shadow: 0 4px 0 #d94f83; margin: 3px; min-height: 44px; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d94f83; }
+.btn.ghost { background: #fff; color: var(--hk-deep); border: 2px solid #ff9ec4; box-shadow: 0 3px 0 -1px #f3b7cc; text-decoration: none; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; } }

@@ -45,6 +45,19 @@
 - 后台标签 rAF 不跑:测试用 `/tmp/xhs-test/raf-shim.js` 接管 `requestAnimationFrame` + `performance.now`,
   `window.__step(n, ms)` 逐帧推进,画布内容在同一个 evaluate 里紧跟渲染 `toDataURL` 同步抓。
 
+## 「解压撸撸」系列(12 款,复刻 X 上的触感游戏合集)
+
+- 入口:`games/pet-*.html`(撸猫 / 马 / 垂耳兔 / 鱼糕)、`games/squish-*.html`(面包 / 果冻 / 布丁 / 软糖)、
+  `games/melon-soda.html`、`games/lizard-shed.html`、`games/dog-welcome.html`、`games/chikuwa-stuff.html`。主页分类 `chill`。
+- **共用引擎 `shared/squish.js`**:抠图 → 从中心沿 N 个方向采 alpha 轮廓 → 每个边界点一根弹簧。手指在主体里滑动 = 边界
+  硬约束跟到手指(松手弹簧回弹);按住边缘拖 = 拎起来(`lift`,松手掉落 `onLand`),拽太狠触发 `onTear`;可选沿轮廓长毛。
+  音效全 WebAudio 合成(`Squish.Sfx.squish / setPurr / pop / crackle`)。页面胶水在 `shared/chill.js`(画布自适应、
+  兜底 blob、HUD、公共层接法),样式 `shared/chill.css`。新增一款 = 抠图 + 30 行参数 + 玩法回调。
+- 三个踩过的坑:① 按压必须用硬约束,用速度冲量会被弹簧抵消,只能凹进去 1%;② `Feel.play` 的 update 不传 dt,
+  胶水层统一喂 1/60;③ 后台标签 rAF 被节流,测试要靠 `window.__chill.step(n)` 手动推帧(每款都有)。
+- 游戏自己的"死区"也要防:汽水起始液面 86% + 最大倾角 26° 永远洒不出来;蜥蜴撕皮曾要求单次事件跳过 8% 才记进度,
+  真人慢拖永远撕不动 —— 阈值类玩法一律用"慢操作"的真实输入再试一遍。
+
 ## 游戏循环约定(重要)
 
 - **逻辑必须跑在固定 60Hz 步长上**,不要裸 `requestAnimationFrame` 按渲染帧跑逻辑——

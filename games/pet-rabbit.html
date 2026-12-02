@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="撸垂耳兔:手指在兔子身上慢慢滑,毛茸茸的身子凹下去软软地弹回来。Nikki 游戏合集「解压撸撸」系列。">
+<title>🐰 撸垂耳兔 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #efe6f7; --chill-bg2: #e2d4f3; --chill-accent: #8e4ec6; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🐰 撸垂耳兔</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">安心度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">本局撸了</div><div class="v" id="strokes">0 下</div></div>
+  <div class="item"><div class="l">眯眼次数</div><div class="v" id="blinks">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手指放在兔子身上慢慢滑 · 兔子最软,凹得深、回弹慢 · 安心度满了它会舒服得眯起眼</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🐰 撸垂耳兔</h2>
+    <p>一只耷拉着长耳朵的垂耳兔蹲着让你摸。<br>手按在兔子身上<b>慢慢滑</b>,摸到的地方凹下去、软软地弹回来。<br>
+       兔子是系列里最软的,轻轻一碰就晃;安心度满了它会<b>眯起眼</b>。</p>
+    <small>没有输赢,想撸多久撸多久 · 建议开着声音</small>
+    <button class="btn" id="btn-start">开始撸</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 撸垂耳兔 —— 复刻自じゅにあGames 的「たれ耳うさぎを撫でて!」
+   参数:刚度最低、阻尼最小 = 一碰就晃半天;毛白色、长而稀(绒毛感) */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/rabbit.png', g => { g.fillStyle = '#fff'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 150, 80, 70, 0, 0, 7); g.ellipse(100, 70, 22, 60, -0.3, 0, 7); g.ellipse(156, 70, 22, 60, 0.3, 0, 7); g.fill(); g.stroke(); });
+  const bun = Squish.create(cv, img, { N: 72, k: 90, d: 6, push: 5.5, fur: { count: 100, len: 24, color: '#ffffff', width: 2.4 }, shadow: 0.16 });
+  function place() { const s = Math.min(C.W * 0.8 / img.width, C.H * 0.8 / img.height); bun.place(C.W / 2, C.H * 0.55, s); }
+  C.onResize = place; place();
+
+  let sat = 0, strokes = 0, blinks = 0, acc = 0, blissT = 0, sleepy = 0;
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_pet-rabbit_best', 0);
+  Chill.$('blinks').textContent = best ? '最佳 ' + best : '0';
+  bun.onStroke = (len) => {
+    strokes += len / 60; sat = Math.min(1, sat + len * 0.0024); acc += len;
+    if (acc > 150) { acc = 0; parts.add(C.W / 2 + (Math.random() - .5) * 130, C.H * 0.28, ['♥', '♥', '软乎乎', '唔~'][Math.random() * 4 | 0], '#8e4ec6'); }
+    if (Math.random() < 0.05) Squish.Sfx.squish(0.22, 1.6);
+  };
+  function update(dt) {
+    bun.update(dt);
+    sat = Math.max(0, sat - dt * 0.05);
+    if (sat >= 1 && blissT <= 0) {                       // 安心了:眯眼,整个身子一瘫
+      blissT = 2; sleepy = 2.5; blinks++; bun.wobbleV += 10; Chill.hitStop(4); Chill.shake(0.25);
+      Squish.Sfx.pop(1.5); Chill.toast('眼睛眯起来了~ 好安心');
+      for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#8e4ec6');
+      Chill.coins(5); Chill.daily('pet-rabbit', { strokes: Math.round(strokes) });
+      if (blinks > best) Chill.setBest('nikki_pet-rabbit_best', blinks);
+      Chill.$('blinks').textContent = blinks; sat = 0.2;
+    }
+    blissT = Math.max(0, blissT - dt); sleepy = Math.max(0, sleepy - dt); parts.update(dt);
+    Chill.meter(Chill.$('meter'), sat); Chill.$('strokes').textContent = Math.round(strokes) + ' 下';
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.55, 20, C.W / 2, C.H * 0.55, C.W * 0.55);
+    g.addColorStop(0, '#f6f0fc'); g.addColorStop(1, '#e6daf5'); ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    ctx.fillStyle = 'rgba(170,140,210,0.3)';
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.55 + img.height * bun.scale * 0.38, img.width * bun.scale * 0.46, img.width * bun.scale * 0.1, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    bun.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy);
+    if (sleepy > 0) {                                     // 眯眼时头顶冒 zZ
+      ctx.fillStyle = 'rgba(142,78,198,0.8)'; ctx.font = '800 26px Nunito, sans-serif'; ctx.textAlign = 'center';
+      const t = 2.5 - sleepy; ctx.globalAlpha = Math.min(1, sleepy);
+      ctx.fillText('z', C.W * 0.66 + t * 10, C.H * 0.25 - t * 18); ctx.font = '800 18px Nunito, sans-serif'; ctx.fillText('z', C.W * 0.72 + t * 14, C.H * 0.2 - t * 26); ctx.globalAlpha = 1;
+    }
+    parts.draw(ctx); ctx.restore();
+    if (!bun.pointer.down && strokes === 0) { ctx.fillStyle = 'rgba(142,78,198,0.7)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 轻轻在背上滑', C.W / 2, C.H * 0.2); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: bun, C, get strokes() { return strokes; }, get sat() { return sat; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="捏捏面包:一按一个大坑,松手慢慢弹回来,还能拎着边缘把它拉长。Nikki 游戏合集「解压撸撸」系列。">
+<title>🍞 捏捏面包 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #fff0d2; --chill-bg2: #ffe2b0; --chill-accent: #c77a1a; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🍞 捏捏面包</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">软度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">捏了</div><div class="v" id="squishes">0 下</div></div>
+  <div class="item"><div class="l">本局最佳</div><div class="v" id="best">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手指按下去滑 = 按出大坑 · 按住边缘往外拖 = 把面包拉长 · 松手"muá"地弹回来</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🍞 捏捏面包</h2>
+    <p>一块刚出炉、还热乎的牛奶面包。<br>手指<b>按下去滑</b>,按出大坑;按住<b>边缘往外拖</b>,把它拉得老长,松手"muá"地弹回去。<br>
+       捏到软度满格,这块面包就<b>揉透了</b>。</p>
+    <small>灵感:ぽかぽかゲーム「むにむにスクイーズパン」· 没有输赢 · 建议开着声音</small>
+    <button class="btn" id="btn-start">开始捏</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 捏捏面包 —— 复刻自ぽかぽかゲーム的「むにむにスクイーズパン」
+   和撸毛系不同:重点是"按出大坑"和"拽长",每次凹到一定深度算一次"捏" */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/bread.png', g => { g.fillStyle = '#f3d9a8'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 100, 85, 0, 0, 7); g.fill(); g.stroke(); });
+  const bread = Squish.create(cv, img, { N: 72, k: 110, d: 7, push: 6, grab: 14, fur: null, shadow: 0.3, tearAt: 9 });
+  function place() { const s = Math.min(C.W * 0.8 / img.width, C.H * 0.66 / img.height); bread.place(C.W / 2, C.H * 0.56, s); }
+  C.onResize = place; place();
+
+  let soft = 0, squishes = 0, wasDeep = false, lastSound = 0, folds = 0;
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_squish-bread_best', 0);
+  Chill.$('best').textContent = best ? '最佳 ' + best : '0';
+  function update(dt) {
+    const { deep } = bread.update(dt);
+    // 凹陷深度从浅跨到深 = 一次"捏";抬起再按才算下一次
+    if (deep > 0.22 && !wasDeep) {
+      wasDeep = true; squishes++; soft = Math.min(1, soft + 0.09);
+      Squish.Sfx.squish(Math.min(1, deep * 3), 1.15);
+      if (squishes % 4 === 0) parts.add(C.W / 2 + (Math.random() - .5) * 120, C.H * 0.3, ['むに~', '捏~, 按~, ♥'][Math.random() * 4 | 0], '#c77a1a');
+    } else if (deep < 0.08) wasDeep = false;
+    soft = Math.max(0, soft - dt * 0.02);
+    if (soft >= 1) {                                       // 揉透了:面包一颤,冒热气,发金币
+      folds++; bread.wobbleV += 9; Chill.hitStop(4); Chill.shake(0.3);
+      Squish.Sfx.pop(0.7); Chill.toast('揉透了! 这块面包绝了');
+      for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#c77a1a');
+      Chill.coins(8); Chill.daily('squish-bread', { squishes });
+      if (squishes > best) Chill.setBest('nikki_squish-bread_best', squishes);
+      Chill.$('best').textContent = squishes; soft = 0.1;
+    }
+    parts.update(dt);
+    Chill.meter(Chill.$('meter'), soft); Chill.$('squishes').textContent = squishes + ' 下';
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.6, 20, C.W / 2, C.H * 0.6, C.W * 0.55);
+    g.addColorStop(0, '#fff6e3'); g.addColorStop(1, '#ffe7c4'); ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    ctx.fillStyle = 'rgba(180,120,40,0.22)';
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.56 + img.height * bread.scale * 0.38, img.width * bread.scale * 0.46, img.width * bread.scale * 0.1, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    bread.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
+    if (!bread.pointer.down && squishes === 0) { ctx.fillStyle = 'rgba(199,122,26,0.85)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 使劲按下去滑一滑', C.W / 2, C.H * 0.22); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: bread, C, get squishes() { return squishes; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

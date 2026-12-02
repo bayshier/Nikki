@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="撸猫模拟器:手指放在猫身上慢慢滑,摸哪儿哪儿凹下去,撸得越欢呼噜声越响。Nikki 游戏合集「解压撸撸」系列。">
+<title>🐈 撸猫模拟器 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🐈 撸猫模拟器</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">满足度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">本局撸了</div><div class="v" id="strokes">0 下</div></div>
+  <div class="item"><div class="l">呼噜次数</div><div class="v" id="purrs">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手指放在猫身上慢慢滑 · 摸哪儿哪儿凹下去 · 撸得越欢呼噜声越响</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🐈 撸猫模拟器</h2>
+    <p>一只瘫在垫子上的猫,等你来撸。<br>手指(或鼠标)按在猫身上<b>慢慢滑</b>,摸到的地方会凹下去再弹回来。<br>
+       撸得越欢,呼噜声越响;满足度满了它会<b>呼噜一下</b>。</p>
+    <small>没有输赢,想撸多久撸多久 · 建议开着声音</small>
+    <button class="btn" id="btn-start">开始撸</button>
+  </div>
+</div>
+
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* ============================================================
+   撸猫模拟器 —— 复刻自 zubu 的「猫撫でシミュレーター」(pet-the-cat.pages.dev)
+   核心手感全部在 shared/squish.js:抠图轮廓 → 弹簧软体 → 手指按哪里哪里凹。
+   这里只负责:猫的参数(毛、刚度)、满足度 / 呼噜 / 飘字、合集公共层。
+   ============================================================ */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/cat.png');
+  // 猫:毛多、偏软(刚度低一点回弹慢,像一坨毛球),轮廓上长一圈白毛
+  const cat = Squish.create(cv, img, { N: 72, k: 120, d: 8.5, push: 5, fur: { count: 120, len: 18, color: '#ffffff', width: 2.2 }, shadow: 0.18 });
+  function place() { const s = Math.min(C.W * 0.86 / img.width, C.H * 0.72 / img.height); cat.place(C.W / 2, C.H * 0.56, s); }
+  C.onResize = place; place();
+
+  let sat = 0, strokes = 0, purrs = 0, strokeAcc = 0, purrLevel = 0, blissT = 0, purrFade = 0;
+  const parts = Chill.particles();
+  const bestPurrs = Chill.best('nikki_pet-cat_best', 0);
+  Chill.$('purrs').textContent = bestPurrs ? '最佳 ' + bestPurrs : '0';
+
+  cat.onStroke = (len) => {
+    strokes += len / 60;                                   // 滑动距离换算成"下"
+    sat = Math.min(1, sat + len * 0.0022);
+    strokeAcc += len; purrFade = 1.2;
+    if (strokeAcc > 160) { strokeAcc = 0; parts.add(C.W / 2 + (Math.random() - .5) * 120, C.H * 0.3, ['♥', '♥', '呼噜~', '舒服~'][Math.random() * 4 | 0], '#ff4d88'); }
+    if (Math.random() < 0.05) Squish.Sfx.squish(0.25, 1.3); // 偶尔一声很轻的"蹭"
+  };
+  cat.onSquish = null;
+
+  function update(dt) {
+    cat.update(dt);
+    sat = Math.max(0, sat - dt * 0.045);                   // 不摸了满足度慢慢掉
+    purrFade = Math.max(0, purrFade - dt);
+    purrLevel += ((purrFade > 0 ? 0.35 + sat * 0.65 : 0) - purrLevel) * Math.min(1, dt * 6);
+    Squish.Sfx.setPurr(purrLevel);
+    if (sat >= 1 && blissT <= 0) {                         // 满足度满:呼噜一下,猫整体一颤
+      blissT = 1.6; purrs++; cat.wobbleV += 9; Chill.hitStop(3); Chill.shake(0.25);
+      Squish.Sfx.pop(0.8); Chill.toast('呼噜呼噜~ 满足了!');
+      for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.35, '♥', ['#ff4d88', '#ffb000', '#7ed6df'][i % 3]);
+      const coins = Chill.coins(5);
+      Chill.daily('pet-cat', { strokes: Math.round(strokes) });
+      if (purrs > bestPurrs) Chill.setBest('nikki_pet-cat_best', purrs);
+      Chill.$('purrs').textContent = purrs;
+      sat = 0.2;
+    }
+    blissT = Math.max(0, blissT - dt);
+    parts.update(dt);
+    Chill.meter(Chill.$('meter'), sat);
+    Chill.$('strokes').textContent = Math.round(strokes) + ' 下';
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    // 垫子:一块椭圆软垫 + 地面阴影
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.62, 20, C.W / 2, C.H * 0.62, C.W * 0.5);
+    g.addColorStop(0, '#ffd3e2'); g.addColorStop(1, '#fff4f8');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    ctx.fillStyle = 'rgba(232,140,175,0.35)';
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.56 + img.height * cat.scale * 0.36, img.width * cat.scale * 0.5, img.width * cat.scale * 0.12, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    cat.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
+    // 手指位置画一个小手印提示
+    if (!cat.pointer.down && strokes === 0) {
+      ctx.fillStyle = 'rgba(192,24,91,0.55)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('👉 在这里来回滑', C.W / 2, C.H * 0.3);
+    }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: cat, C, get strokes() { return strokes; }, get sat() { return sat; } };   // 测试钩子
+
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="撸鱼糕:手指在案板上的鱼糕表面慢慢摸,摸过的地方黏黏地凹下去、慢慢回弹。Nikki 游戏合集「解压撸撸」系列。">
+<title>🐟 撸鱼糕 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #f8efd9; --chill-bg2: #efdfbd; --chill-accent: #b9771e; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🐟 撸鱼糕</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">解压度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">本局摸了</div><div class="v" id="strokes">0 下</div></div>
+  <div class="item"><div class="l">回弹次数</div><div class="v" id="bounces">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手放在案板上的鱼糕表面慢慢滑 · 摸过的地方黏黏地凹下去、慢慢回弹 · 像捏一块放软的年糕</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🐟 撸鱼糕</h2>
+    <p>案板上一块刚出锅、还冒着热气的半平鱼糕。<br>手按在表面<b>慢慢滑</b>,摸过的地方会凹下去,过一会儿才慢慢弹回来——
+       它是粘弹性的,回弹比猫慢得多。</p>
+    <small>原作:トドネロ「ねりものを撫でるページ」· 没有输赢 · 建议开着声音</small>
+    <button class="btn" id="btn-start">开始摸</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 撸鱼糕 —— 复刻自トドネロ的「ねりものを撫でるページ」(黄油锅锅也是他的作品)
+   参数:刚度低、阻尼大 = 凹下去以后慢慢才回来(粘弹性);没有毛,阴影重一点显得"湿润" */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/nerimono.png', g => { g.fillStyle = '#fbf8f2'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.roundRect(28, 90, 200, 100, 30); g.fill(); g.stroke(); });
+  const cake = Squish.create(cv, img, { N: 72, k: 60, d: 14, push: 5, fur: null, shadow: 0.32 });
+  function place() { const s = Math.min(C.W * 0.86 / img.width, C.H * 0.6 / img.height); cake.place(C.W / 2, C.H * 0.5, s); }
+  C.onResize = place; place();
+
+  let sat = 0, strokes = 0, bounces = 0, acc = 0, steam = [];
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_pet-nerimono_best', 0);
+  Chill.$('bounces').textContent = best ? '最佳 ' + best : '0';
+  cake.onStroke = (len) => {
+    strokes += len / 60; sat = Math.min(1, sat + len * 0.0022); acc += len;
+    if (acc > 170) { acc = 0; parts.add(C.W / 2 + (Math.random() - .5) * 140, C.H * 0.3, ['むに~', '黏黏的', '♥', '软~'][Math.random() * 4 | 0], '#b9771e'); }
+    if (Math.random() < 0.06) Squish.Sfx.squish(0.3, 0.6);   // 低音的"むに"
+  };
+  function update(dt) {
+    cake.update(dt);
+    sat = Math.max(0, sat - dt * 0.045);
+    if (sat >= 1) {                                        // 摸透了:整块一颤,冒一圈热气
+      bounces++; cake.wobbleV += 8; Chill.hitStop(3); Chill.shake(0.2);
+      Squish.Sfx.squish(1, 0.5); Chill.toast('むにゅ~ 摸透了');
+      for (let i = 0; i < 10; i++) steam.push({ x: C.W / 2 + (Math.random() - .5) * 180, y: C.H * 0.42, t: 0, vx: (Math.random() - .5) * 20 });
+      for (let i = 0; i < 6; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#b9771e');
+      Chill.coins(5); Chill.daily('pet-nerimono', { strokes: Math.round(strokes) });
+      if (bounces > best) Chill.setBest('nikki_pet-nerimono_best', bounces);
+      Chill.$('bounces').textContent = bounces; sat = 0.2;
+    }
+    for (let i = steam.length - 1; i >= 0; i--) { const s = steam[i]; s.t += dt; s.x += s.vx * dt; s.y -= 40 * dt; if (s.t > 1.6) steam.splice(i, 1); }
+    parts.update(dt);
+    Chill.meter(Chill.$('meter'), sat); Chill.$('strokes').textContent = Math.round(strokes) + ' 下';
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    // 木案板:横条纹木纹 + 板边
+    ctx.fillStyle = '#d9a866'; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    ctx.strokeStyle = 'rgba(120,70,20,0.18)'; ctx.lineWidth = 2;
+    for (let y = 0; y < C.H + 40; y += 26) { ctx.beginPath(); ctx.moveTo(-20, y - 20); ctx.bezierCurveTo(C.W * 0.3, y - 14, C.W * 0.6, y - 26, C.W + 20, y - 18); ctx.stroke(); }
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 10; ctx.strokeRect(-16, -16, C.W + 32, C.H + 32);
+    ctx.restore();
+    cake.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy);
+    // 热气:缓缓上升的半透明圆
+    for (const s of steam) { ctx.globalAlpha = 0.35 * (1 - s.t / 1.6); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 6 + s.t * 10, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1; parts.draw(ctx); ctx.restore();
+    if (!cake.pointer.down && strokes === 0) { ctx.fillStyle = 'rgba(185,119,30,0.8)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 在鱼糕表面来回滑', C.W / 2, C.H * 0.22); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: cake, C, get strokes() { return strokes; }, get sat() { return sat; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

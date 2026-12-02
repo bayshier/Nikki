@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="塞竹轮:传送带上晃着没填馅的竹轮,从盆里抓一块鱼浆塞进洞口。Nikki 游戏合集「解压撸撸」系列。">
+<title>🍢 塞竹轮 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #fff0d6; --chill-bg2: #ffe3b8; --chill-accent: #b9651a; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🍢 塞竹轮</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">剩余时间</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">塞了</div><div class="v" id="score">0 根</div></div>
+  <div class="item"><div class="l">最佳</div><div class="v" id="best">--</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">按住下面的鱼浆盆抓一块 · 拖到竹轮敞开的洞口松手 · 传送带上的竹轮没塞满就溜走了</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🍢 塞竹轮</h2>
+    <p>传送带上一根根烤好的竹轮,中间还是空的。<br>手指<b>按住鱼浆盆</b>抓一块,拖到竹轮敞开的<b>洞口</b>松手,就塞好了。<br>
+       30 秒一根,看你能塞几根。</p>
+    <small>灵感:トドネロ「ちくわ詰め職人」· 建议开着声音</small>
+    <button class="btn" id="btn-start">上工</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 塞竹轮 —— 复刻自トドネロ的「ちくわ詰め職人」
+   不用软体引擎:三条传送带 + 抓放。鱼浆块跟手指走,松手时落在竹轮洞口区域就算塞好 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const ctx = C.ctx;
+  const img = await Chill.loadImage('../assets/art/pet/chikuwa.png', g => { g.fillStyle = '#d9923a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.roundRect(16, 96, 224, 64, 32); g.fill(); g.stroke(); g.fillStyle = '#fbe3c2'; g.beginPath(); g.ellipse(36, 128, 18, 24, 0, 0, 7); g.fill(); });
+  const G = { running: false, over: false, t: 30, score: 0, missed: 0, tubes: [], hold: null, pops: [] };
+  let best = Chill.best('nikki_chikuwa-stuff_best', 0);
+  Chill.$('best').textContent = best ? best + ' 根' : '--';
+  const lanes = () => [C.H * 0.22, C.H * 0.4, C.H * 0.58];
+  const bowl = () => ({ x: C.W / 2, y: C.H * 0.85, r: Math.min(64, C.W * 0.17) });
+  const tubeW = () => Math.min(170, C.W * 0.46), tubeH = () => tubeW() * 0.5;
+  function spawn() {
+    const li = Math.random() * 3 | 0; if (G.tubes.some(t => t.lane === li && t.x > C.W - tubeW() * 1.6)) return;
+    G.tubes.push({ lane: li, x: C.W + tubeW() / 2, filled: false, v: 95 + Math.random() * 40, seed: Math.random() });
+  }
+  const rel = e => { const rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); Squish.Sfx.unlock();
+    const [x, y] = rel(e), b = bowl();
+    if (Math.hypot(x - b.x, y - b.y) < b.r + 10) { G.hold = { x, y, r: 22 }; Squish.Sfx.squish(0.4, 1.3); }
+  });
+  cv.addEventListener('pointermove', e => { if (G.hold) { const [x, y] = rel(e); G.hold.x = x; G.hold.y = y; } });
+  const drop = () => {
+    if (!G.hold) return;
+    const h = G.hold; G.hold = null;
+    for (const t of G.tubes) {
+      if (t.filled) continue;
+      const y = lanes()[t.lane], openX = t.x - tubeW() / 2 + 20;              // 洞口在左端(图片切口那头)
+      if (Math.hypot(h.x - openX, h.y - y) < tubeH() * 0.6) {
+        t.filled = true; G.score++; Squish.Sfx.pop(1.1); Chill.hitStop(2);
+        for (let i = 0; i < 6; i++) G.pops.push({ x: openX, y, vx: (Math.random() - .5) * 160, vy: -100 - Math.random() * 100, t: 0 });
+        Chill.$('score').textContent = G.score + ' 根'; return;
+      }
+    }
+    Squish.Sfx.squish(0.3, 0.6);                                                // 没对上:掉回盆里
+  };
+  cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+  function update(dt) {
+    if (G.running && !G.over) {
+      G.t -= dt; if (G.t <= 0) { G.t = 0; finish(); }
+      if (Math.random() < dt * 1.1) spawn();
+    }
+    for (let i = G.tubes.length - 1; i >= 0; i--) { const t = G.tubes[i]; t.x -= t.v * dt; if (t.x < -tubeW()) { if (!t.filled && G.running) G.missed++; G.tubes.splice(i, 1); } }
+    for (let i = G.pops.length - 1; i >= 0; i--) { const p = G.pops[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; if (p.t > 0.7) G.pops.splice(i, 1); }
+    Chill.meter(Chill.$('meter'), G.t / 30);
+  }
+  function finish() {
+    G.over = true; const gain = Chill.daily('chikuwa-stuff', { score: G.score }); Chill.coins(4 + G.score);
+    if (G.score > best) { best = G.score; Chill.setBest('nikki_chikuwa-stuff_best', best); Chill.$('best').textContent = best + ' 根'; }
+    Chill.$('ov').innerHTML = `<div class="ovcard"><h2>🍢 下班!</h2><p>塞了 <b>${G.score} 根</b> · 漏掉 ${G.missed} 根${gain ? '<br>每日挑战完成 +' + gain.reward + ' 金币!' : ''}</p><button class="btn" id="btn-start">再来一班</button></div>`;
+    Chill.$('ov').classList.add('show'); bindStart(); Squish.Sfx.pop(0.7);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.fillStyle = '#fff6e6'; ctx.fillRect(0, 0, C.W, C.H);
+    // 传送带(三条)
+    lanes().forEach((y, i) => {
+      ctx.fillStyle = '#5b5b6b'; ctx.beginPath(); ctx.roundRect(0, y - tubeH() * 0.5, C.W, tubeH(), 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+      const off = -(performance.now() / 1000 * 110) % 24;
+      for (let x = off; x < C.W; x += 24) { ctx.beginPath(); ctx.moveTo(x, y - tubeH() * 0.5 + 4); ctx.lineTo(x, y + tubeH() * 0.5 - 4); ctx.stroke(); }
+      if (i === 0) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '700 11px Nunito, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('← 传送带', 8, y - tubeH() * 0.5 - 4); }
+    });
+    // 竹轮:没塞满的左端有个浅色洞,塞满了洞变白 + 高光
+    for (const t of G.tubes) {
+      const y = lanes()[t.lane], w = tubeW(), h = tubeH();
+      ctx.drawImage(img, t.x - w / 2, y - h / 2, w, h);
+      const ox = t.x - w / 2 + w * 0.09;
+      ctx.fillStyle = t.filled ? '#fffaf2' : 'rgba(70,35,10,0.55)'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(ox, y, w * 0.045, h * 0.32, 0, 0, 7); ctx.fill(); ctx.stroke();
+      if (t.filled) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(ox - w * 0.012, y - h * 0.1, w * 0.012, h * 0.06, 0, 0, 7); ctx.fill(); }
+      else if (Math.sin(performance.now() / 250) > 0) { ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(ox, y, w * 0.07, h * 0.42, 0, 0, 7); ctx.stroke(); }
+    }
+    for (const p of G.pops) { ctx.fillStyle = `rgba(255,250,240,${1 - p.t / 0.7})`; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill(); }
+    // 鱼浆盆
+    const b = bowl();
+    ctx.fillStyle = '#e9eef3'; ctx.strokeStyle = '#9aa7b8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r + 10, b.r * 0.6, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = 'rgba(160,150,140,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(b.x, b.y - 4, b.r, b.r * 0.5, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.3, b.y - 10, b.r * 0.18, b.r * 0.08, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b9651a'; ctx.font = '800 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('鱼浆', b.x, b.y + b.r * 0.6 + 16);
+    // 手里的鱼浆块
+    if (G.hold) { ctx.fillStyle = '#fffdf8'; ctx.strokeStyle = 'rgba(160,150,140,0.7)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(G.hold.x, G.hold.y, G.hold.r, G.hold.r * 0.85, 0.3, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(G.hold.x - 6, G.hold.y - 8, 5, 3, 0, 0, 7); ctx.fill(); }
+  }
+  Chill.play(update, draw);
+  function bindStart() { Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); G.running = true; G.over = false; G.t = 30; G.score = 0; G.missed = 0; G.tubes = []; Chill.$('score').textContent = '0 根'; Squish.Sfx.unlock(); }; }
+  bindStart(); Chill.$('ov').classList.add('show');
+  window.__chikuwa = G;
+})();
+</script>
+</body>
+</html>

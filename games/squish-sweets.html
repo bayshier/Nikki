@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="撕软糖:按住边缘使劲往外拽,"ちぎっ"一声撕下一块,看你能撕几块。Nikki 游戏合集「解压撸撸」系列。">
+<title>🍬 撕软糖 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #ffe6f1; --chill-bg2: #ffd3e6; --chill-accent: #d63b7a; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🍬 撕软糖</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">剩余</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">撕了</div><div class="v" id="pieces">0 块</div></div>
+  <div class="item"><div class="l">本局最佳</div><div class="v" id="best">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">按住软糖的边缘使劲往外拽 · 拉到头"ちぎっ"撕下一块 · 剩得太小就吃完了</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🍬 撕软糖</h2>
+    <p>一颗撒满糖针的草莓大福软糖,弹性好得离谱。<br>手指<b>按住边缘往外拽</b>,拽到极限就会"ちぎっ"一声撕下一块,软糖随之变小。<br>
+       剩到太小就只能吃掉了——看你能撕出<b>多少块</b>。</p>
+    <small>灵感:ぽかぽかゲーム「むにむにスクイーズちぎり」· 建议开着声音</small>
+    <button class="btn" id="btn-start">开撕</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 撕软糖 —— 复刻自ぽかぽかゲーム的「むにむにスクイーズちぎり」
+   引擎的 onTear:边界被拽长超过 tearAt 就触发;每撕一块主体缩小 12%,掉一块带物理的小碎块 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/sweets.png', g => { g.fillStyle = '#ffb3cf'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 92, 0, 7); g.fill(); g.stroke(); });
+  const candy = Squish.create(cv, img, { N: 72, k: 130, d: 6, push: 6, grab: 10, fur: null, shadow: 0.25, tearAt: 0.42 });
+  const baseScale = () => Math.min(C.W * 0.68 / img.width, C.H * 0.6 / img.height);
+  let size = 1;                                             // 剩余大小(1 → 0.42 吃完)
+  function place() { candy.place(C.W / 2, C.H * 0.56, baseScale() * size); }
+  C.onResize = place; place();
+
+  let pieces = 0, crumbs = [], sprinkles = [], lastLen = 0;
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_squish-sweets_best', 0);
+  Chill.$('best').textContent = best ? '最佳 ' + best : '0';
+  candy.onStroke = len => { lastLen += len; if (Math.random() < 0.03) Squish.Sfx.squish(0.2, 1.4); };
+  candy.onTear = () => {
+    pieces++; size = Math.max(0.42, size * 0.88); place();
+    Squish.Sfx.crackle(5); Squish.Sfx.squish(0.8, 0.9); Chill.shake(0.35); Chill.hitStop(3);
+    // 撕下来的那块:从手指处飞出去,带重力和旋转
+    const p = candy.pointer; crumbs.push({ x: p.x, y: p.y, vx: (Math.random() - .3) * 260, vy: -260 - Math.random() * 160, r: Math.random() * 6, vr: (Math.random() - .5) * 10, t: 0, s: 0.12 * baseScale() * size });
+    for (let i = 0; i < 10; i++) sprinkles.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 300, vy: -120 - Math.random() * 200, t: 0, c: ['#ff4d88', '#ffd166', '#7ed6df', '#b388eb', '#8ce99a'][i % 5] });
+    parts.add(p.x, p.y - 20, 'ちぎっ!', '#d63b7a');
+    Chill.$('pieces').textContent = pieces + ' 块';
+    Chill.daily('squish-sweets', { pieces });
+    if (pieces > best) { best = pieces; Chill.setBest('nikki_squish-sweets_best', best); Chill.$('best').textContent = pieces; }
+    if (size <= 0.42) { Chill.toast('吃完了! 一共撕了 ' + pieces + ' 块', 1800); Chill.coins(3 + pieces); setTimeout(() => { size = 1; place(); pieces = 0; Chill.$('pieces').textContent = '0 块'; }, 1800); }
+  };
+  function update(dt) {
+    candy.update(dt);
+    for (let i = crumbs.length - 1; i >= 0; i--) { const c = crumbs[i]; c.t += dt; c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; if (c.t > 1.6) crumbs.splice(i, 1); }
+    for (let i = sprinkles.length - 1; i >= 0; i--) { const s = sprinkles[i]; s.t += dt; s.vy += 900 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.t > 1.2) sprinkles.splice(i, 1); }
+    parts.update(dt);
+    Chill.meter(Chill.$('meter'), (size - 0.42) / 0.58);
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createRadialGradient(C.W / 2, C.H * 0.6, 20, C.W / 2, C.H * 0.6, C.W * 0.55);
+    g.addColorStop(0, '#fff5f9'); g.addColorStop(1, '#ffe0ec'); ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    ctx.restore();
+    candy.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy);
+    for (const c of crumbs) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.drawImage(img, -img.width * c.s / 2, -img.height * c.s / 2, img.width * c.s, img.height * c.s); ctx.restore(); }
+    for (const s of sprinkles) { ctx.fillStyle = s.c; ctx.fillRect(s.x - 3, s.y - 1.5, 6, 3); }
+    parts.draw(ctx); ctx.restore();
+    if (!candy.pointer.down && pieces === 0) { ctx.fillStyle = 'rgba(214,59,122,0.85)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 按住边缘往外拽', C.W / 2, C.H * 0.22); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: candy, C, get pieces() { return pieces; }, get size() { return size; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

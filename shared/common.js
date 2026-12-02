@@ -54,6 +54,10 @@ const Nikki = (() => {
     { gameId: "kart",  game: "八猫卡丁车",   desc: "一场比赛拿前 3 名 🏁", metric: "place", cmp: "lte", goal: 3,  reward: 100 },
     { gameId: "pelican", game: "鹈鹕环岛记",  desc: "单局骑行收集 6 条小鱼 🚲", metric: "fish", cmp: "gte", goal: 6, reward: 100 },
     { gameId: "dopa",    game: "多巴算术祭",  desc: "完成一组算术祭典 🧮",   metric: "cleared", cmp: "gte", goal: 1, reward: 100 },
+    /* 解压撸撸系列(12 款)只进 3 条,免得每日挑战被撸毛类刷屏;其余只有最佳成绩键 */
+    { gameId: "pet-cat",  game: "撸猫模拟器",   desc: "单局撸猫 150 下 🐈",   metric: "strokes", cmp: "gte", goal: 150, reward: 100 },
+    { gameId: "squish-bread", game: "捏捏面包", desc: "单局捏面包 20 下 🍞",  metric: "squishes", cmp: "gte", goal: 20, reward: 100 },
+    { gameId: "lizard-shed", game: "蜥蜴脱皮",  desc: "帮守宫脱完一层皮 🦎",  metric: "layers", cmp: "gte", goal: 1, reward: 100 },
   ];
   function hash(str) { let h = 0; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); }
   function dailyInfo() {

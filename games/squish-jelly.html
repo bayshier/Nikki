@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="果冻君请温柔:戳一戳它就抖个不停,千万别拎到高处松手。Nikki 游戏合集「解压撸撸」系列。">
+<title>🍮 果冻君请温柔 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #fff7cf; --chill-bg2: #ffec9e; --chill-accent: #c99700; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🍮 果冻君请温柔</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">开心度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">ぷるぷる</div><div class="v" id="wobbles">0 次</div></div>
+  <div class="item"><div class="l">摔晕次数</div><div class="v" id="dizzy">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手指点它 = 戳一下,抖个不停 · ⚠️ 别拎到高处松手,会摔晕 · 别拽太狠</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🍮 果冻君请温柔</h2>
+    <p>一块会抖的芒果果冻。<br>手指<b>点它</b>,它就ぷるぷる抖半天;戳得开心了会冒小心心。<br>
+       <b>⚠️ 注意</b>:别把它拎到高处松手,会摔晕的;也别拽太狠。</p>
+    <small>灵感:YYゲーム「ゼリーくん優しくして」· 没有输赢 · 建议开着声音</small>
+    <button class="btn" id="btn-start">轻轻戳一下</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 果冻君 —— 复刻自 YYゲーム 的「ゼリーくん優しくして」
+   参数:刚度低、阻尼很小 = 一碰就晃很久;按住边缘能拎起来,高处松手 → onLand 速度大 → 摔晕 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/jelly.png', g => { g.fillStyle = '#ffd54a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.moveTo(48, 210); g.quadraticCurveTo(40, 80, 128, 60); g.quadraticCurveTo(216, 80, 208, 210); g.closePath(); g.fill(); g.stroke(); });
+  const jelly = Squish.create(cv, img, { N: 72, k: 70, d: 3.5, push: 7, grab: 12, fur: null, shadow: 0.14, tearAt: 0.7 });
+  function place() { const s = Math.min(C.W * 0.6 / img.width, C.H * 0.7 / img.height); jelly.place(C.W / 2, C.H * 0.6, s); }
+  C.onResize = place; place();
+
+  let happy = 0, wobbles = 0, dizzyN = 0, dizzyT = 0, lastWobble = 0, wasDown = false;
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_squish-jelly_best', 0);
+  Chill.$('wobbles').textContent = best ? '最佳 ' + best : '0 次';
+  // 落地:速度大 = 从高处摔下来 → 摔晕;小落差只是"啪叽"一下
+  jelly.onLand = (v) => {
+    jelly.wobbleV += Math.min(14, v / 90);
+    if (v > 700) {
+      dizzyT = 2.5; dizzyN++; happy = Math.max(0, happy - 0.5); Chill.shake(0.5); Chill.hitStop(6);
+      Squish.Sfx.squish(1, 0.45); Chill.toast('吡呦~ 果冻君摔晕了!', 1600); Chill.$('dizzy').textContent = dizzyN;
+    } else Squish.Sfx.squish(0.6, 0.8);
+  };
+  jelly.onTear = () => { happy = Math.max(0, happy - 0.3); Chill.toast('别拽太狠! 果冻君要裂开了', 1400); Squish.Sfx.crackle(2); };
+  function update(dt) {
+    jelly.update(dt);
+    // 一次"戳":按下又抬起,期间整体晃动幅度超过阈值 → 记一次ぷるぷる
+    const w = Math.abs(jelly.wobble);
+    if (w > 0.25 && lastWobble <= 0.25) { wobbles++; happy = Math.min(1, happy + 0.14); Squish.Sfx.squish(0.5 + w * 0.5, 1.6); if (wobbles % 5 === 0) parts.add(C.W / 2, C.H * 0.3, 'ぷる~', '#c99700'); }
+    lastWobble = w;
+    // 点一下 = 给一个冲量
+    const p = jelly.pointer;
+    if (p.down && !wasDown && p.mode === 'dent') { jelly.wobbleV += 6; }
+    wasDown = p.down;
+    dizzyT = Math.max(0, dizzyT - dt);
+    happy = Math.max(0, happy - dt * 0.04);
+    if (happy >= 1) { happy = 0.1; Chill.hitStop(3); Chill.toast('果冻君开心得冒泡泡~'); Squish.Sfx.pop(1.3); for (let i = 0; i < 8; i++) parts.add(C.W / 2 + (Math.random() - .5) * 140, C.H * 0.3, '♥', '#ffb300'); Chill.coins(6); Chill.daily('squish-jelly', { wobbles }); }
+    parts.update(dt);
+    Chill.meter(Chill.$('meter'), happy); Chill.$('wobbles').textContent = wobbles + ' 次';
+    if (wobbles > best) { best = wobbles; Chill.setBest('nikki_squish-jelly_best', best); }
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(8, 6);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createLinearGradient(0, 0, 0, C.H); g.addColorStop(0, '#fffdf0'); g.addColorStop(1, '#fff1b8'); ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);
+    // 盘子:扁椭圆 + 边
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#e6d9a8'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.6 + img.height * jelly.scale * 0.42, img.width * jelly.scale * 0.62, img.width * jelly.scale * 0.14, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,90,0,0.18)'; ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.6 + img.height * jelly.scale * 0.4, img.width * jelly.scale * 0.45, img.width * jelly.scale * 0.08, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    jelly.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy);
+    // 高光:随晃动左右滑的白色弧面
+    ctx.globalAlpha = 0.55; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(C.W / 2 - img.width * jelly.scale * 0.18 + jelly.wobble * 40, C.H * 0.6 + jelly.lift - img.height * jelly.scale * 0.22, img.width * jelly.scale * 0.07, img.height * jelly.scale * 0.12, -0.3, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (dizzyT > 0) { ctx.fillStyle = 'rgba(120,70,0,0.9)'; ctx.font = '800 22px Nunito, sans-serif'; ctx.textAlign = 'center'; const a = 2.5 - dizzyT; for (let i = 0; i < 3; i++) { const th = a * 4 + i * 2.1; ctx.fillText('@', C.W / 2 + Math.cos(th) * 60, C.H * 0.6 + jelly.lift - img.height * jelly.scale * 0.6 + Math.sin(th) * 14); } }
+    parts.draw(ctx); ctx.restore();
+    if (!jelly.pointer.down && wobbles === 0) { ctx.fillStyle = 'rgba(201,151,0,0.9)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 轻轻点它一下', C.W / 2, C.H * 0.25); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: jelly, C, get wobbles() { return wobbles; }, get dizzy() { return dizzyN; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

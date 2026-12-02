@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="开门被狗扑:按门铃开门,小狗会全力冲出来扑向你,摸摸它,它会激动到舔屏幕。Nikki 游戏合集「解压撸撸」系列。">
+<title>🐶 开门被狗扑 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #e9f1fb; --chill-bg2: #d6e4f7; --chill-accent: #b56a1b; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🐶 开门被狗扑</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">兴奋度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">摸了</div><div class="v" id="strokes">0 下</div></div>
+  <div class="item"><div class="l">被舔了一脸</div><div class="v" id="licks">0 次</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">点门 = 按门铃开门 · 狗扑出来后摸它 · 兴奋度满了它会舔屏幕,手指把口水擦掉 · 点门框把它关回去再来一次</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🐶 开门被狗扑</h2>
+    <p>门外有一只等了你一整天的小狗。<br><b>点一下门</b>按门铃——门一开,它会全力冲出来扑到你脸上。<br>
+       然后尽情摸它!摸得太兴奋,它会<b>舔屏幕</b>,记得用手指把口水擦掉。</p>
+    <small>灵感:けいゲームズ「犬に全力で歓迎される」· 建议开着声音</small>
+    <button class="btn" id="btn-start">去开门</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 开门被狗扑 —— 复刻自けいゲームズ的「犬に全力で歓迎される」
+   两个阶段:门关着(点门铃 → 开门 → 狗从门里冲出来放大扑到面前)→ 摸狗(软体引擎,毛金色)
+   兴奋度满 → 舔屏幕:画布最上层生成几坨口水,手指擦掉;超过 6 坨没擦 = 被舔了一脸 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const ctx = C.ctx;
+  const img = await Chill.loadImage('../assets/art/pet/dog.png', g => { g.fillStyle = '#e0a35a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 85, 90, 0, 0, 7); g.fill(); g.stroke(); });
+  const dog = Squish.create(cv, img, { N: 72, k: 130, d: 7.5, push: 5.5, fur: { count: 130, len: 16, color: '#c98a3a', width: 2.2 }, shadow: 0.2, tearAt: 9 });
+  const G = { phase: 'door', doorA: 0, dogScale: 0, excite: 0, strokes: 0, licks: 0, slobber: [], flood: 0, hearts: [], acc: 0, rush: 0 };
+  function place() { const s = Math.min(C.W * 0.78 / img.width, C.H * 0.6 / img.height) * Math.max(0.001, G.dogScale); dog.place(C.W / 2, C.H * 0.6 + (1 - G.dogScale) * 40, s); }
+  C.onResize = place; place();
+  let best = Chill.best('nikki_dog-welcome_best', 0);
+  Chill.$('licks').textContent = best ? '最佳摸 ' + best + ' 下' : '0 次';
+  // 门的位置
+  const door = () => ({ x: C.W / 2, y: C.H * 0.36, w: Math.min(150, C.W * 0.36), h: Math.min(230, C.H * 0.42) });
+  const rel = e => { const rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; };
+  cv.addEventListener('pointerdown', e => {
+    const [x, y] = rel(e); const d = door(); Squish.Sfx.unlock();
+    if (G.phase === 'door' && Math.abs(x - d.x) < d.w / 2 + 20 && Math.abs(y - d.y) < d.h / 2 + 30) {   // 按门铃
+      e.stopImmediatePropagation(); G.phase = 'opening'; Squish.Sfx.pop(1.2); setTimeout(() => Squish.Sfx.pop(0.7), 160); Chill.toast('叮咚~', 800);
+    } else if (G.phase === 'pet' && Math.abs(x - d.x) < d.w / 2 + 20 && y < d.y + d.h / 2) {          // 点门框:关门,狗回去
+      e.stopImmediatePropagation(); G.phase = 'leaving'; Squish.Sfx.squish(0.5, 0.8);
+    }
+  }, true);
+  // 擦口水
+  cv.addEventListener('pointermove', e => {
+    if (!G.slobber.length) return;
+    const [x, y] = rel(e);
+    for (let i = G.slobber.length - 1; i >= 0; i--) { const s = G.slobber[i]; if (Math.hypot(x - s.x, y - s.y) < s.r + 14) { s.r -= 1.6; if (s.r <= 4) { G.slobber.splice(i, 1); Squish.Sfx.squish(0.35, 1.5); } } }
+  });
+  dog.onStroke = (len) => {
+    if (G.phase !== 'pet') return;
+    G.strokes += len / 60; G.excite = Math.min(1, G.excite + len * 0.002); G.acc += len;
+    if (G.acc > 120) { G.acc = 0; G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 180, y: C.H * 0.35, t: 0, vx: (Math.random() - .5) * 40 }); if (Math.random() < 0.15) { Squish.Sfx.pop(0.5); Chill.toast('汪!', 500); } }
+  };
+  function update(dt) {
+    dog.update(dt);
+    if (G.phase === 'opening') { G.doorA = Math.min(1, G.doorA + dt * 2.2); if (G.doorA >= 1) { G.phase = 'rush'; G.rush = 0; } }
+    if (G.phase === 'rush') {                                               // 狗冲出来:从小到大带弹性
+      G.rush += dt; const t = Math.min(1, G.rush / 0.7); G.dogScale = t < 1 ? 1 - Math.pow(1 - t, 3) * (1 + 0.2 * Math.sin(t * 9)) : 1;
+      place(); if (G.rush > 0.75) { G.phase = 'pet'; G.dogScale = 1; place(); dog.wobbleV += 10; Chill.shake(0.6); Chill.hitStop(4); Squish.Sfx.squish(1, 0.7); Chill.toast('汪汪!! 扑上来了!', 1400); for (let i = 0; i < 10; i++) G.hearts.push({ x: C.W / 2 + (Math.random() - .5) * 200, y: C.H * 0.4, t: 0, vx: (Math.random() - .5) * 60 }); }
+    }
+    if (G.phase === 'leaving') { G.dogScale = Math.max(0, G.dogScale - dt * 2); place(); if (G.dogScale <= 0) { G.phase = 'closing'; } }
+    if (G.phase === 'closing') { G.doorA = Math.max(0, G.doorA - dt * 2); if (G.doorA <= 0) { G.phase = 'door'; G.excite = 0; } }
+    G.excite = Math.max(0, G.excite - dt * 0.03);
+    if (G.phase === 'pet' && G.excite >= 0.995 && G.flood <= 0) {        // 兴奋到头:舔屏幕(上面刚衰减过一点,阈值取 0.995)
+      G.excite = 0.4; const n = 3 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) G.slobber.push({ x: 60 + Math.random() * (C.W - 120), y: 80 + Math.random() * (C.H - 160), r: 26 + Math.random() * 22 });
+      Squish.Sfx.squish(0.9, 0.9); Chill.toast('舔屏幕了! 用手指擦掉', 1300);
+      if (G.slobber.length >= 6) { G.flood = 1.6; G.licks++; Chill.$('licks').textContent = G.licks + ' 次'; Chill.shake(0.8); Chill.hitStop(6); Squish.Sfx.crackle(3); }
+    }
+    G.flood = Math.max(0, G.flood - dt);
+    if (G.flood > 0 && G.flood < 0.05) G.slobber.length = 0;             // 洪水退去,口水一起消失
+    for (let i = G.hearts.length - 1; i >= 0; i--) { const h = G.hearts[i]; h.t += dt; h.x += h.vx * dt; h.y -= 60 * dt; if (h.t > 1.3) G.hearts.splice(i, 1); }
+    Chill.meter(Chill.$('meter'), G.excite); Chill.$('strokes').textContent = Math.round(G.strokes) + ' 下';
+    if (G.strokes > best && (G.strokes | 0) % 10 === 0) { best = Math.round(G.strokes); Chill.setBest('nikki_dog-welcome_best', best); Chill.daily('dog-welcome', { strokes: best }); }
+  }
+  function draw() {
+    const d = door(), [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    // 玄关:墙 + 地板
+    ctx.fillStyle = '#eef3fa'; ctx.fillRect(-20, -20, C.W + 40, C.H * 0.6 + 20);
+    ctx.fillStyle = '#d9b98c'; ctx.fillRect(-20, C.H * 0.6 - 4, C.W + 40, C.H * 0.4 + 24);
+    ctx.strokeStyle = 'rgba(120,80,40,0.18)'; ctx.lineWidth = 2; for (let x = -20; x < C.W + 20; x += 48) { ctx.beginPath(); ctx.moveTo(x, C.H * 0.6); ctx.lineTo(x - 30, C.H + 20); ctx.stroke(); }
+    // 门:门框 + 门板(开门时门板横向变窄 + 露出黑漆漆的门里)
+    ctx.fillStyle = '#8a5a2b'; ctx.beginPath(); ctx.roundRect(d.x - d.w / 2 - 10, d.y - d.h / 2 - 10, d.w + 20, d.h + 10, 6); ctx.fill();
+    ctx.fillStyle = '#1e2a38'; ctx.fillRect(d.x - d.w / 2, d.y - d.h / 2, d.w, d.h);
+    if (G.doorA < 1 && G.dogScale === 0) { ctx.fillStyle = '#b9651e'; ctx.font = '800 16px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔔', d.x, d.y - d.h * 0.2); }
+    const dw = d.w * (1 - G.doorA * 0.85);
+    ctx.fillStyle = '#a8652a'; ctx.beginPath(); ctx.roundRect(d.x - d.w / 2, d.y - d.h / 2, dw, d.h, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,40,10,0.35)'; ctx.lineWidth = 3; ctx.strokeRect(d.x - d.w / 2 + 12, d.y - d.h / 2 + 14, Math.max(4, dw - 24), d.h * 0.36); ctx.strokeRect(d.x - d.w / 2 + 12, d.y + 10, Math.max(4, dw - 24), d.h * 0.36);
+    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.arc(d.x - d.w / 2 + Math.max(10, dw - 14), d.y, 6, 0, 7); ctx.fill();
+    ctx.restore();
+    // 狗(冲出来时从门里钻出)
+    if (G.dogScale > 0) dog.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy);
+    for (const h of G.hearts) { ctx.globalAlpha = 1 - h.t / 1.3; ctx.fillStyle = '#ff4d88'; ctx.font = '800 22px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('♥', h.x, h.y); }
+    ctx.globalAlpha = 1;
+    if (G.flood > 0) { ctx.fillStyle = `rgba(255,200,220,${Math.min(0.85, G.flood)})`; ctx.fillRect(-20, -20, C.W + 40, C.H + 40); ctx.fillStyle = '#8a2a4a'; ctx.font = '800 34px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('被舔了一脸!', C.W / 2, C.H / 2); }
+    ctx.restore();
+    // 口水:画在最上层(像舔在屏幕玻璃上)
+    for (const s of G.slobber) {
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * 0.8, 0.3, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(s.x - s.r * 0.3, s.y - s.r * 0.3, s.r * 0.25, s.r * 0.15, 0, 0, 7); ctx.fill();
+    }
+    if (G.phase === 'door') { ctx.fillStyle = 'rgba(181,106,27,0.9)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 点门按门铃', d.x, d.y + d.h / 2 + 36); }
+    if (G.phase === 'pet' && G.strokes === 0) { ctx.fillStyle = 'rgba(181,106,27,0.9)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 赶紧摸它!', C.W / 2, C.H * 0.2); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: dog, C, G, get strokes() { return G.strokes; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

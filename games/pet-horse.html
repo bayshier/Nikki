@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="撸马模拟器:顺着脖子慢慢摸,马的皮肤会凹下去再弹回来。Nikki 游戏合集「解压撸撸」系列。">
+<title>🐴 撸马模拟器 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #f6e3c8; --chill-bg2: #efd2a8; --chill-accent: #a8552b; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🐴 撸马模拟器</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">舒服度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">本局撸了</div><div class="v" id="strokes">0 下</div></div>
+  <div class="item"><div class="l">响鼻次数</div><div class="v" id="snorts">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手顺着脖子往下慢慢滑 · 马皮比猫硬一点,凹得浅、回得快 · 摸舒服了它会打响鼻</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🐴 撸马模拟器</h2>
+    <p>一匹站着的马,把脖子伸给你。<br>手按在马身上<b>顺着毛慢慢滑</b>,摸到的地方会凹下去再弹回来。<br>
+       马皮比猫紧一些,凹得浅、回弹快;舒服度满了它会<b>打响鼻</b>。</p>
+    <small>没有输赢,想撸多久撸多久 · 建议开着声音</small>
+    <button class="btn" id="btn-start">开始撸</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 撸马模拟器 —— 复刻自 zubu 的「馬撫でシミュレーター」(pet-the-horse.pages.dev)
+   和撸猫同一套引擎,只是参数不同:马皮紧(刚度高、回弹快)、凹得浅;毛是深棕、短而密 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const img = await Chill.loadImage('../assets/art/pet/horse.png', g => { g.fillStyle = '#b07a4a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 140, 90, 100, 0, 0, 7); g.fill(); g.stroke(); });
+  const horse = Squish.create(cv, img, { N: 72, k: 240, d: 11, push: 3.6, fur: { count: 160, len: 12, color: '#6b4226', width: 2 }, shadow: 0.2 });
+  function place() { const s = Math.min(C.W * 0.84 / img.width, C.H * 0.8 / img.height); horse.place(C.W / 2, C.H * 0.54, s); }
+  C.onResize = place; place();
+
+  let sat = 0, strokes = 0, snorts = 0, acc = 0, blissT = 0;
+  const parts = Chill.particles();
+  let best = Chill.best('nikki_pet-horse_best', 0);
+  Chill.$('snorts').textContent = best ? '最佳 ' + best : '0';
+  horse.onStroke = (len) => {
+    strokes += len / 60; sat = Math.min(1, sat + len * 0.002); acc += len;
+    if (acc > 180) { acc = 0; parts.add(C.W / 2 + (Math.random() - .5) * 140, C.H * 0.28, ['♥', '哼~', '舒服~', '♥'][Math.random() * 4 | 0], '#a8552b'); }
+    if (Math.random() < 0.04) Squish.Sfx.squish(0.2, 0.7);
+  };
+  function update(dt) {
+    horse.update(dt);
+    sat = Math.max(0, sat - dt * 0.05);
+    if (sat >= 1 && blissT <= 0) {                       // 舒服了:打响鼻(低音 pop + 噪声),马一抖
+      blissT = 1.6; snorts++; horse.wobbleV += 7; Chill.hitStop(3); Chill.shake(0.2);
+      Squish.Sfx.pop(0.45); Squish.Sfx.squish(0.8, 0.5); Chill.toast('呼哧~ 打了个响鼻');
+      for (let i = 0; i < 6; i++) parts.add(C.W / 2 + (Math.random() - .5) * 160, C.H * 0.3, '♥', '#a8552b');
+      Chill.coins(5); Chill.daily('pet-horse', { strokes: Math.round(strokes) });
+      if (snorts > best) Chill.setBest('nikki_pet-horse_best', snorts);
+      Chill.$('snorts').textContent = snorts; sat = 0.2;
+    }
+    blissT = Math.max(0, blissT - dt); parts.update(dt);
+    Chill.meter(Chill.$('meter'), sat); Chill.$('strokes').textContent = Math.round(strokes) + ' 下';
+  }
+  function draw() {
+    const ctx = C.ctx, [ox, oy] = Chill.offset(6, 5);
+    ctx.clearRect(0, 0, C.W, C.H);
+    ctx.save(); ctx.translate(ox, oy);
+    const g = ctx.createLinearGradient(0, 0, 0, C.H); g.addColorStop(0, '#e9f1d5'); g.addColorStop(0.65, '#d7e8b8'); g.addColorStop(0.651, '#c9a56b'); g.addColorStop(1, '#b58e55');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, C.W + 40, C.H + 40);        // 草地 + 泥地
+    ctx.fillStyle = 'rgba(90,60,30,0.25)';
+    ctx.beginPath(); ctx.ellipse(C.W / 2, C.H * 0.54 + img.height * horse.scale * 0.44, img.width * horse.scale * 0.42, img.width * horse.scale * 0.08, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    horse.draw(ctx);
+    ctx.save(); ctx.translate(ox, oy); parts.draw(ctx); ctx.restore();
+    if (!horse.pointer.down && strokes === 0) { ctx.fillStyle = 'rgba(168,85,43,0.7)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 顺着脖子往下滑', C.W / 2, C.H * 0.2); }
+  }
+  Chill.play(update, draw);
+  window.__pet = { body: horse, C, get strokes() { return strokes; }, get sat() { return sat; } };
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

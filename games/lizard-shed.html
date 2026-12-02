@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="蜥蜴脱皮:用镊子夹住旧皮的边,顺着方向慢慢撕下来,露出亮晶晶的新皮。Nikki 游戏合集「解压撸撸」系列。">
+<title>🦎 蜥蜴脱皮 · Nikki 游戏合集</title>
+<link rel="stylesheet" href="../shared/fonts.css">
+<link rel="stylesheet" href="../shared/chill.css">
+<style>:root { --chill-bg1: #e6f3d9; --chill-bg2: #cfe7b8; --chill-accent: #3f8f2f; }</style>
+</head>
+<body>
+<header><a class="home" href="../index.html">🏠 大厅</a><h1>🦎 蜥蜴脱皮</h1></header>
+<div class="hud">
+  <div class="item meter"><div class="l">本层进度</div><div class="meter"><i id="meter"></i></div></div>
+  <div class="item"><div class="l">脱了几层</div><div class="v" id="layers">0</div></div>
+  <div class="item"><div class="l">最佳</div><div class="v" id="best">0</div></div>
+</div>
+<canvas id="cv"></canvas>
+<div class="tip" id="tip">手指 = 镊子 · 按住一块旧皮的起头,顺着它的方向慢慢拖,撕到头就掉 · 撕的声音很上头</div>
+<div class="overlay" id="ov">
+  <div class="ovcard">
+    <h2>🦎 蜥蜴脱皮</h2>
+    <p>一只豹纹守宫趴在树枝上,背上起了好几块旧皮。<br>你的手指是<b>镊子</b>:按住一块旧皮的起头,<b>顺着方向慢慢拖</b>,把它撕下来,露出下面亮晶晶的新皮。<br>
+       全部撕完就是脱了一层,它会舒服地扭一扭。</p>
+    <small>灵感:けいゲームズ「トカゲの脱皮 ASMR」· 建议开着声音</small>
+    <button class="btn" id="btn-start">拿镊子</button>
+  </div>
+</div>
+<script src="../shared/common.js"></script>
+<script src="../shared/squish.js"></script>
+<script src="../shared/chill.js"></script>
+<script>
+/* 蜥蜴脱皮 —— 复刻自けいゲームズ的「トカゲの脱皮 ASMR」
+   旧皮 = 贴在蜥蜴身上的几块半透明白片;每块有起头点和方向,按住起头顺着拖 → 进度 0→1,
+   进度部分画成"翻起来的小片",下面露出更亮的新皮;到 1 就整片飞走。 */
+(async () => {
+  const cv = Chill.$('cv');
+  const C = Chill.canvas(cv, { reserve: 72 });
+  const ctx = C.ctx;
+  const img = await Chill.loadImage('../assets/art/pet/lizard.png', g => { g.fillStyle = '#8fd16a'; g.strokeStyle = '#3b2a33'; g.lineWidth = 8; g.beginPath(); g.ellipse(128, 128, 60, 110, 0, 0, 7); g.fill(); g.stroke(); });
+  const L = { scale: 1, x: 0, y: 0, strips: [], layers: 0, wiggle: 0, wiggleV: 0, pointer: { x: 0, y: 0, down: false }, active: null, flaps: [], sparkles: [] };
+  function layout() {
+    L.scale = Math.min(C.W * 0.9 / img.width, C.H * 0.82 / img.height);
+    L.x = C.W / 2; L.y = C.H / 2 + 10;
+  }
+  C.onResize = layout; layout();
+  // 一层旧皮:7 块,随机放在蜥蜴身体带里(图中间 60% 的区域),方向大致顺着身体(往下)
+  function newLayer() {
+    L.strips = [];
+    const slots = [[0.5, 0.18], [0.35, 0.32], [0.65, 0.32], [0.5, 0.45], [0.38, 0.6], [0.62, 0.6], [0.5, 0.74]];
+    for (const [nx, ny] of slots) {
+      const ang = Math.PI / 2 + (Math.random() - .5) * 0.5;              // 朝尾巴(向下)撕
+      L.strips.push({ x: (nx - .5) * img.width, y: (ny - .5) * img.height, len: 70 + Math.random() * 30, w: 34 + Math.random() * 14, a: ang, p: 0, done: false });
+    }
+  }
+  newLayer();
+  const toImg = (cx, cy) => ({ x: (cx - L.x) / L.scale + img.width / 2, y: (cy - L.y) / L.scale + img.height / 2 });
+  const toC = (ix, iy) => ({ x: L.x + (ix - img.width / 2) * L.scale, y: L.y + (iy - img.height / 2) * L.scale });
+  function stripLocal(s, px, py) { const dx = px - s.x, dy = py - s.y; return { along: dx * Math.cos(s.a) + dy * Math.sin(s.a), across: -dx * Math.sin(s.a) + dy * Math.cos(s.a) }; }
+  const rel = e => { const rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); Squish.Sfx.unlock();
+    const [x, y] = rel(e); const p = toImg(x, y); L.pointer = { x, y, down: true };
+    // 命中:某块没撕完的旧皮的"起头"(along 在 0..len*0.3 内,横向在宽度内)
+    for (const s of L.strips) {
+      if (s.done) continue;
+      const l = stripLocal(s, p.x, p.y);
+      if (l.along > -s.p * s.len - 10 && l.along < s.len * 0.35 && Math.abs(l.across) < s.w / 2) { L.active = s; return; }
+    }
+    L.active = null;
+  });
+  cv.addEventListener('pointermove', e => {
+    const [x, y] = rel(e); L.pointer.x = x; L.pointer.y = y;
+    if (!L.active || !L.pointer.down) return;
+    const p = toImg(x, y), s = L.active, l = stripLocal(s, p.x, p.y);
+    const np = Math.max(s.p, Math.min(1, l.along / s.len));
+    // 只要往前就记进度(以前要求单次事件跳过 8% 才算,真人慢慢拖永远撕不动);咔嚓声按进度节流
+    if (np > s.p) { const d = np - s.p; s.p = np; if (d > 0.05 || Math.random() < 0.25) Squish.Sfx.crackle(1); }
+    if (s.p >= 0.98 && !s.done) {                                          // 0.98 而不是 1:拖到头的浮点数常常是 0.9999
+      s.done = true; Squish.Sfx.pop(1.2); Chill.shake(0.15);
+      const c = toC(s.x + Math.cos(s.a) * s.len, s.y + Math.sin(s.a) * s.len);
+      L.flaps.push({ x: c.x, y: c.y, vx: (Math.random() - .5) * 120, vy: -180, r: 0, vr: (Math.random() - .5) * 12, t: 0, w: s.w * L.scale, h: s.len * L.scale * 0.3 });
+      if (L.strips.every(k => k.done)) {                                   // 整层脱完:扭一扭,下一层
+        L.layers++; L.wiggleV += 10; Chill.toast('脱完一层! 亮晶晶~', 1500); Squish.Sfx.pop(0.8);
+        for (let i = 0; i < 12; i++) L.sparkles.push({ x: L.x + (Math.random() - .5) * 200, y: L.y + (Math.random() - .5) * 200, t: 0 });
+        Chill.coins(10); Chill.daily('lizard-shed', { layers: L.layers });
+        let best = Chill.best('nikki_lizard-shed_best', 0); if (L.layers > best) Chill.setBest('nikki_lizard-shed_best', L.layers);
+        Chill.$('layers').textContent = L.layers; Chill.$('best').textContent = Math.max(best, L.layers);
+        setTimeout(newLayer, 900);
+      }
+      L.active = null;
+    }
+  });
+  const up = () => { L.pointer.down = false; L.active = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  Chill.$('best').textContent = Chill.best('nikki_lizard-shed_best', 0);
+
+  function update(dt) {
+    L.wiggleV += -L.wiggle * 120 * dt; L.wiggleV *= Math.max(0, 1 - 5 * dt); L.wiggle += L.wiggleV * dt;
+    for (let i = L.flaps.length - 1; i >= 0; i--) { const f = L.flaps[i]; f.t += dt; f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; if (f.t > 1.4) L.flaps.splice(i, 1); }
+    for (let i = L.sparkles.length - 1; i >= 0; i--) { if ((L.sparkles[i].t += dt) > 1) L.sparkles.splice(i, 1); }
+    Chill.meter(Chill.$('meter'), L.strips.filter(s => s.done).length / L.strips.length);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, C.W, C.H);
+    // 树枝背景
+    ctx.fillStyle = '#f1f8e6'; ctx.fillRect(0, 0, C.W, C.H);
+    ctx.fillStyle = '#b98a5a'; ctx.beginPath(); ctx.roundRect(C.W * 0.08, L.y + 60 * L.scale, C.W * 0.84, 26 * L.scale, 14); ctx.fill();
+    ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.beginPath(); ctx.ellipse(L.x, L.y + 95 * L.scale, 150 * L.scale, 16 * L.scale, 0, 0, 7); ctx.fill();
+    // 蜥蜴(脱完一层时左右扭)
+    ctx.save(); ctx.translate(L.x, L.y + img.height * L.scale / 2); ctx.rotate(L.wiggle * 0.06); ctx.translate(-L.x, -(L.y + img.height * L.scale / 2));
+    ctx.drawImage(img, L.x - img.width * L.scale / 2, L.y - img.height * L.scale / 2, img.width * L.scale, img.height * L.scale);
+    // 旧皮:每块沿方向画一个圆角矩形;撕掉的部分换成"新皮高光",前沿画翻起来的小片
+    for (const s of L.strips) {
+      if (s.done) { drawFresh(s, 1); continue; }
+      if (s.p > 0) drawFresh(s, s.p);
+      ctx.save(); ctx.translate(L.x + (s.x - img.width / 2) * L.scale, L.y + (s.y - img.height / 2) * L.scale); ctx.rotate(s.a); ctx.scale(L.scale, L.scale);
+      ctx.fillStyle = 'rgba(255,250,235,0.72)'; ctx.strokeStyle = 'rgba(170,140,110,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(s.p * s.len, -s.w / 2, (1 - s.p) * s.len, s.w, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(s.p * s.len + 4, -s.w / 2 + 5); ctx.lineTo((1 - s.p) * s.len + s.p * s.len - 4, -s.w / 2 + 5); ctx.stroke();
+      if (s.p > 0.02) {                                                   // 翻起的皮片:从前沿往回折
+        ctx.fillStyle = 'rgba(255,248,230,0.95)'; ctx.beginPath(); ctx.moveTo(s.p * s.len, -s.w / 2); ctx.quadraticCurveTo(s.p * s.len - 24, -s.w / 2 - 10, s.p * s.len - 18, 0); ctx.quadraticCurveTo(s.p * s.len - 24, s.w / 2 + 10, s.p * s.len, s.w / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      // 起头提示:没动过的块闪烁一个小角
+      if (s.p === 0 && Math.sin(performance.now() / 300) > 0) { ctx.fillStyle = 'rgba(63,143,47,0.9)'; ctx.beginPath(); ctx.arc(4, 0, 5, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.restore();
+    // 新皮高光:在蜥蜴身上,裁进旧皮的范围
+    function drawFresh(s, p) {
+      ctx.save(); ctx.translate(L.x + (s.x - img.width / 2) * L.scale, L.y + (s.y - img.height / 2) * L.scale); ctx.rotate(s.a); ctx.scale(L.scale, L.scale);
+      ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.roundRect(0, -s.w / 2, p * s.len, s.w, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -s.w / 2 + 6); ctx.lineTo(p * s.len - 6, -s.w / 2 + 6); ctx.stroke();
+      ctx.restore();
+    }
+    for (const f of L.flaps) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = 'rgba(255,248,230,0.95)'; ctx.strokeStyle = 'rgba(170,140,110,0.9)'; ctx.beginPath(); ctx.ellipse(0, 0, f.w / 2, f.h, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    for (const sp of L.sparkles) { ctx.fillStyle = `rgba(255,255,255,${1 - sp.t})`; ctx.font = '800 18px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', sp.x, sp.y - sp.t * 40); }
+    // 镊子:按下时画在手指处
+    if (L.pointer.down) {
+      const p = L.pointer; ctx.strokeStyle = '#8a919c'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x - 18, p.y + 40); ctx.lineTo(p.x - 2, p.y + 2); ctx.moveTo(p.x + 18, p.y + 40); ctx.lineTo(p.x + 2, p.y + 2); ctx.stroke();
+    }
+    if (L.layers === 0 && L.strips.every(s => s.p === 0)) { ctx.fillStyle = 'rgba(63,143,47,0.9)'; ctx.font = '800 14px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👉 按住闪绿点的皮边,顺着往下拖', C.W / 2, C.H * 0.1); }
+  }
+  Chill.play(update, draw);
+  window.__lizard = L;
+  Chill.$('btn-start').onclick = () => { Chill.$('ov').classList.remove('show'); Squish.Sfx.unlock(); };
+  Chill.$('ov').classList.add('show');
+})();
+</script>
+</body>
+</html>

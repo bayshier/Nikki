@@ -82,6 +82,40 @@ SLOTS = [
      "a very wide flat pink cat paw lying horizontally, seen from above, four round toe beans in a row along the top edge "
      "and one big bean below, like a soft mitten shape, no handle, no arm, extremely wide and short silhouette, "
      "cartoon sticker style, bold outline"),
+    # 2026-12-02 「解压撸撸」系列(复刻 X 上那篇触感游戏合集):主体图都是抠图,轮廓要闭合;
+    # 引擎 shared/squish.js 会按 alpha 轮廓采样出软体边界,所以主体要居中、四周留白
+    ("assets/art/pet/cat.png", 512, 512,
+     "a chubby fluffy white cat lying down relaxed on its side, eyes half closed in bliss, full body, "
+     "seen from the side, no background objects, centered, bold dark outline"),
+    ("assets/art/pet/horse.png", 512, 512,
+     "a cute chubby brown horse with a flowing dark mane standing, full body, side view, friendly face, "
+     "centered, bold dark outline"),
+    ("assets/art/pet/rabbit.png", 512, 512,
+     "a cute white lop-eared rabbit sitting with very long floppy ears hanging down, full body, three-quarter view, "
+     "centered, bold dark outline"),
+    ("assets/art/pet/nerimono.png", 512, 512,
+     "a thick plain white Japanese fish cake slab (hanpen), rounded rectangle, slightly glossy surface, "
+     "seen from the side, nothing else, centered, bold dark outline"),
+    ("assets/art/pet/lizard.png", 512, 512,
+     "a cute green leopard gecko with orange spots lying flat, full body, seen from directly above, "
+     "centered, bold dark outline"),
+    ("assets/art/pet/dog.png", 512, 512,
+     "a happy golden retriever puppy jumping toward the viewer with both front paws up, wagging tail, "
+     "full body, front view, centered, bold dark outline"),
+    ("assets/art/pet/bread.png", 512, 512,
+     "a round fluffy white Japanese milk bread loaf, soft squishy looking, side view, nothing else, "
+     "centered, bold dark outline"),
+    ("assets/art/pet/jelly.png", 512, 512,
+     "a tall wobbly translucent yellow mango jelly, dome shape, glossy highlights, no plate, "
+     "centered, bold dark outline"),
+    ("assets/art/pet/pudding.png", 512, 512,
+     "a cute caramel custard pudding with a dark caramel top, no plate, centered, bold dark outline"),
+    ("assets/art/pet/chikuwa.png", 512, 256,
+     "a Japanese chikuwa grilled fish cake tube, golden brown, cut open at one end showing the hollow center, "
+     "lying horizontally, very wide shape, centered, bold dark outline"),
+    ("assets/art/pet/sweets.png", 512, 512,
+     "a round pink squishy mochi candy dusted with powder and tiny colorful sprinkles, soft and stretchy looking, "
+     "centered, bold dark outline"),
     # 守塔的三座炮塔(画在底座圆盘上方,正面)
     ("assets/art/td/tower-orange.png", 256, 256,
      "a cute orange tabby cat peeking out of a small wooden cannon that shoots oranges, compact round turret, front view"),
@@ -142,6 +176,31 @@ COVERS = {
                  "orange water gun, soap bubbles and sparkles all around"),
     "slipper-battle": ("#cfe6c0", "a big fluffy pink slipper swinging down to smack a startled little "
                  "brown cockroach, comic impact burst and motion lines"),
+    # 2026-12-02「解压撸撸」系列 12 张(复刻 X 上那篇触感游戏合集),主体图在 SLOTS 的 pet/* 里
+    "pet-cat":      ("#ffd9e6", "a fluffy white cat lying on a pink cushion with blissful closed eyes, "
+                     "a human hand gently stroking its back, tiny hearts floating up"),
+    "pet-horse":    ("#d9c9b0", "a cute chubby brown horse with a flowing mane being stroked on the neck by a hand, "
+                     "tiny hearts, soft meadow background"),
+    "pet-rabbit":   ("#e6e0f5", "a white lop-eared rabbit with very long floppy ears being gently stroked on the head "
+                     "by a hand, tiny hearts"),
+    "pet-nerimono": ("#f3e7c8", "a thick white Japanese fish cake slab on a wooden cutting board with a hand stroking "
+                     "its glossy surface, tiny hearts and steam"),
+    "squish-bread": ("#fbe7c6", "a round fluffy white bread loaf being squished by two hands, soft squishy deformation, "
+                     "motion lines"),
+    "squish-jelly": ("#fff1b8", "a tall wobbly yellow mango jelly with a kawaii face being poked by a finger, "
+                     "jiggle motion lines"),
+    "squish-pudding": ("#f6d7a8", "a cute caramel pudding with a kawaii face on a plate under a tiny paper parasol, "
+                     "tiny hearts"),
+    "melon-soda":   ("#d8f3e6", "a tall glass of bright green melon soda with a scoop of vanilla ice cream on top, "
+                     "tilted, soda about to spill, bubbles and fizz"),
+    "lizard-shed":  ("#d6ecc8", "a cute green leopard gecko lying on a branch while a pair of tweezers gently peels "
+                     "a strip of old white skin off its back"),
+    "dog-welcome":  ("#fde2c0", "a happy golden retriever puppy jumping up at an open front door, tail wagging, "
+                     "tiny hearts and motion lines"),
+    "chikuwa-stuff": ("#ffe8c2", "golden brown chikuwa fish cake tubes on a small conveyor belt, hands stuffing "
+                     "white fish paste into the hollow centers"),
+    "squish-sweets": ("#f9d6e8", "a round pink squishy mochi candy being torn in half by two hands, stretchy strands, "
+                     "colorful sprinkles flying"),
 }
 
 # 整图贴图 / 背景:要平铺、无透视、受光均匀
